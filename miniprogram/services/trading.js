@@ -2,7 +2,6 @@ const { rentReduction } = require('./coupon-benefit');
 const http = require('./http');
 const session = require('../session/storage');
 const planning = require('./planning');
-const images = require('./public-images');
 const { displayTime } = require('./display-time');
 // 私有意图仅保留在当前身份的内存中，支付参数、地址和报价不进持久缓存。
 const pending = new Map();
@@ -181,7 +180,6 @@ function amounts(value) {
 function item(value) {
   return {
     ...value,
-    image: images.accept(value.image),
     daily: planning.money(value.dailyRentFen),
     rent: planning.money(value.rentCashFen),
     deposit: planning.money(value.depositFen),

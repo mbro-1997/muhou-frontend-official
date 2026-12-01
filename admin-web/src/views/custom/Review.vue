@@ -5,7 +5,7 @@ import DeskPager from "../../components/DeskPager.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import DeskPanel from "../../components/DeskPanel.vue";
 import "../trading/trading.css";
-import { ref, computed, watch } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../../api/http";
 import { me } from "../../session/state";
@@ -239,14 +239,9 @@ function submit() {
     }
   });
 }
-watch(
-  () => route.path,
-  () => {
-    reset();
-    void read(1);
-  },
-  { immediate: true }
-);
+onMounted(() => {
+  void read(1);
+});
 useDetailScroll(() => !!detail.value);
 function resetFilters() {
   status.value = "";

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { SkuRead, ImageLocator, Options } from "../../api/prop-types";
-import { money, propImageContentUrl } from "../../api/props";
-const p = defineProps<{ fields: SkuRead; options: Options | null; grid?: boolean; hideImages?: boolean }>();
+import { money } from "../../api/props";
+import AssetImages from "./AssetImages.vue";
+const p = defineProps<{ fields: SkuRead; options: Options | null; grid?: boolean; hideImages?: boolean; canViewImages?: boolean }>();
 const emit = defineEmits<{ view: [locator: ImageLocator] }>();
 const label = (group: keyof Options, code: string) =>
   p.options?.[group].find((o) => o.code === code)?.label || code;
@@ -40,13 +41,7 @@ const label = (group: keyof Options, code: string) =>
     <div><dt>备注</dt>
     <dd>{{ fields.remark || "—" }}</dd></div>
     <div v-if="!hideImages"><dt>图片</dt>
-    <dd class="images">
-      <el-button v-for="(image, i) in fields.images" :key="i" @click="emit('view', image.locator)"><img
-          v-if="image.preview"
-          :src="propImageContentUrl(image.locator)"
-          :alt="'图片' + (i + 1)"
-        /><span v-else>查看原图 {{ i + 1 }}</span></el-button>
-    </dd></div>
+    <dd><AssetImages :images="fields.images" :can-view="!!canViewImages" @view="emit('view', $event)" /></dd></div>
   </dl>
 </template>
 <style scoped>
@@ -63,23 +58,6 @@ const label = (group: keyof Options, code: string) =>
 .fields dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.images {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.images button {
-  width: 120px;
-  height: 100px;
-  background: #f3f4f6;
-  border: 1px solid #ddd;
-  cursor: pointer;
-}
-.images img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 .fields>div{display:contents}
 .fields.grid{grid-template-columns:repeat(3,minmax(0,1fr));font-size:12px}

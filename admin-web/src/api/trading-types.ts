@@ -26,7 +26,7 @@ export interface TradeItem {
   sourceItemId: string;
   skuId: string;
   name: string;
-  image: { url: string; expiresAt: string; cacheKey: string } | null;
+  image: { url: string; thumbnailUrl: string; cacheKey: string } | null;
   assetType: string;
   quantity: number;
   dailyRentFen: number;

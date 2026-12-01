@@ -511,6 +511,18 @@ test("unchanged HTTP projections remain valid; receipt-only shares and legacy li
     const response = { code: "OK", message: "成功", data: row.data, traceId: id };
     const receiptOnly = row.method === "POST" && row.path.endsWith("/share") && !row.data.share;
     const oldExpiry = row.method === "GET" && row.data?.share?.expiresAt === null;
+    // The saved HTTP capture predates immutable public images. Verify rejection
+    // of the old shape, then replay its business fields with current image DTOs.
+    const items = [...(row.data?.items || []), ...(row.data?.groups || []).flatMap(group => group.items || [])];
+    const oldImages = items.map(item => item.display?.image).filter(image => image?.expiresAt);
+    if (oldImages.length) {
+      assert.equal(protocol.accepts(row.path, row.method, 200, response), false);
+      for (const image of oldImages) {
+        image.thumbnailUrl = "https://img.example.invalid/" + image.cacheKey + "/thumb.jpg";
+        image.url = "https://img.example.invalid/" + image.cacheKey + "/large.jpg";
+        delete image.expiresAt;
+      }
+    }
     assert.equal(protocol.accepts(row.path, row.method, 200, response),
       !receiptOnly && !oldExpiry, row.method + " " + row.path);
     if (oldExpiry) {

@@ -79,8 +79,6 @@ function fixture(pageName, context = {}, realHttp = false) {
                 pending.push({ args, resolve, reject }),
               ),
           };
-        if (target.endsWith("/services/factory-contract.js"))
-          return { assertResponse: (_p, _m, v) => v };
         if (target.endsWith("/config/environment.js"))
           return { baseUrl: "https://fixture.invalid" };
         if (target.endsWith("/session/activity.js"))

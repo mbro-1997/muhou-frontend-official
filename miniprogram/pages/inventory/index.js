@@ -79,4 +79,4 @@ require("../../session/page")({
       this.load();
     }
   },
-});
+}, "pages/inventory/index");

@@ -57,12 +57,14 @@
     }
     panel.append(metrics);
     const list = element("section", undefined, "panel"); list.append(element("h2", "道具列表"));
-    let expires = Infinity;
+    let expires = Date.now() + 30 * 60 * 1000;
     for (const item of detail.items) {
       const display = item.display, row = element("div", undefined, "prop-row"), body = element("div", undefined, "prop-body");
       const image = element("img", undefined, "prop-thumb"); image.alt = display.name; image.loading = "lazy"; image.referrerPolicy = "no-referrer";
       const picture = display.image;
-      if (picture && /^https:\/\//.test(picture.url)) {
+      if (picture && /^https:\/\//.test(picture.thumbnailUrl)) {
+        image.src = picture.thumbnailUrl;
+      } else if (picture && /^https:\/\//.test(picture.url)) {
         expires = Math.min(expires, Date.parse(picture.expiresAt));
         if (!failedUrls.has(picture.url)) {
           image.onerror = () => {
@@ -84,7 +86,7 @@
     if (!detail.items.length) list.append(element("p", "暂无道具", "muted"));
     content.append(banner, panel, list, element("p", detail.disclaimer, "muted"));
     clearTimeout(timer);
-    // Recheck authorization before signatures expire; no SKU fallback for historical shares.
+    // Recheck the share grant even when its public pictures have no expiry.
     if (Number.isFinite(expires)) timer = setTimeout(() => renew(round), Math.max(1000, expires - Date.now() - 30000));
   }
   function money(fen) { return "¥" + (fen / 100).toFixed(2); }

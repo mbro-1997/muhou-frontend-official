@@ -65,7 +65,7 @@ page {
   line-height: 2.6;
 }
 .planning .primary {
-  background: #ffe100;
+  background: var(--mj-accent);
   color: #171714;
 }
 .planning .secondary {

@@ -36,20 +36,38 @@ export const lastUsername = ref(
   sessionStorage.getItem("mj.lastUsername") ?? ""
 );
 export const authBusy = ref(false);
+let identityReadAt = -Infinity;
+export function invalidateIdentityCache() {
+  identityReadAt = -Infinity;
+}
+export function identityIsFresh() {
+  return !!me.value && Date.now() - identityReadAt < 30000;
+}
 onSessionChange(() => {
+  identityReadAt = -Infinity;
   me.value = null;
   menus.value = [];
   notice.value = "";
 });
 export async function loadIdentity(interactive = false) {
   const owner = capture();
-  const [identity, navigation] = await Promise.all([
-    api<Me>("/api/admin/me", "GET", undefined, interactive),
-    api<Menu[]>("/api/admin/menus"),
-  ]);
-  assertCurrent(owner);
-  me.value = identity;
-  menus.value = navigation;
+  try {
+    const [identity, navigation] = await Promise.all([
+      api<Me>("/api/admin/me", "GET", undefined, interactive),
+      api<Menu[]>("/api/admin/menus"),
+    ]);
+    assertCurrent(owner);
+    me.value = identity;
+    menus.value = navigation;
+    identityReadAt = Date.now();
+  } catch (e) {
+    if (isCurrent(owner) && e instanceof ApiError && e.reason === "PERMISSION_DENIED") {
+      me.value = null;
+      menus.value = [];
+      invalidateIdentityCache();
+    }
+    throw e;
+  }
   // 后台身份刷新不能覆盖页面请求刚产生的无权/故障提示。
 }
 export function explain(e: unknown) {
@@ -67,7 +85,8 @@ export function explain(e: unknown) {
   )
     beginSessionChange();
   notice.value = message;
-  if (error.reason === "PERMISSION_DENIED" || !me.value) menus.value = [];
+  if (error.reason === "PERMISSION_DENIED") identityReadAt = -Infinity;
+  if (!me.value) menus.value = [];
   if (error.reason === "CSRF_INVALID") void refreshCsrf().catch(() => {});
   return error;
 }

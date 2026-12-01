@@ -1,3 +1,4 @@
+const readOrderWindow = require("./read-order-window");
 const api = require('./trading'),
   ui = require('./trading-page');
 module.exports = function (factory) {
@@ -74,37 +75,12 @@ module.exports = function (factory) {
           : restore
           ? Math.max(1, this.data.page)
           : 1;
-        let rows = append ? [...this.data.items] : [],
-          total = '0';
-        let loadedPage = 0;
         const startedAt = Date.now();
-        let emptyBatch = false;
-        for (let page = append ? target : 1; page <= target; page++) {
-          const result = await api.get(
-            endpoint +
-              '?view=' +
-              this.data.view +
-              (this.data.submittedKeyword
-                ? '&keyword=' + encodeURIComponent(this.data.submittedKeyword)
-                : '') +
-              '&page=' +
-              page
-          );
-          if (!current()) return;
-          loadedPage = page;
-          const seen = new Set(rows.map((item) => item.id));
-          const previousCount = rows.length;
-          for (const item of result.items) {
-            if (seen.has(item.id)) continue;
-            seen.add(item.id);
-            rows.push(api.order(item));
-          }
-          emptyBatch = rows.length === previousCount;
-          total = result.total;
-          if (rows.length >= Number(total) || emptyBatch) {
-            break;
-          }
-        }
+        const path = endpoint + '?view=' + this.data.view +
+          (this.data.submittedKeyword ? '&keyword=' + encodeURIComponent(this.data.submittedKeyword) : '');
+        const result = await readOrderWindow(path, target, append ? this.data.items : null, current);
+        if (!result || !current()) return;
+        const { items: rows, page: loadedPage, total, exhausted } = result;
         let nextCheckAt = 0;
         for (const row of rows) {
           for (const raw of [
@@ -122,7 +98,7 @@ module.exports = function (factory) {
           total,
           loadedRevision: revision,
           nextCheckAt,
-          exhausted: emptyBatch || rows.length >= Number(total),
+          exhausted,
         });
       });
     },

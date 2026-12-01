@@ -1,8 +1,8 @@
 import { defineConfig } from "vite";
-import { realnamePhotoResources } from "./realname-photo-dev";
+import { adminResponseContracts } from "./admin-response-contracts.ts";
 import vue from "@vitejs/plugin-vue";
 export default defineConfig({
-  plugins: [vue(), realnamePhotoResources()],
+  plugins: [adminResponseContracts(), vue()],
   server: {
     host: "127.0.0.1",
     port: 5173,

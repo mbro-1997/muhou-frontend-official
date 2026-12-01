@@ -7,7 +7,7 @@ const authorization = require("../miniprogram/services/phone-authorization");
 function fixture(entry) {
   let definition,
     logins = 0;
-  const session = { capture: () => 1, isCurrent: () => true };
+  const session = { token: () => "", capture: () => 1, isCurrent: () => true };
   vm.runInNewContext(
     fs.readFileSync(path.join(__dirname, "../miniprogram", entry), "utf8"),
     {
@@ -54,10 +54,15 @@ function fixture(entry) {
   };
   return { instance, logins: () => logins };
 }
-for (const entry of [
-  "components/login-sheet/index.js",
-  "pages/account/index.js",
-]) {
+test("account entry opens the shared phone authorization sheet", () => {
+  const { instance } = fixture("pages/account/index.js");
+  instance.onShow();
+  assert.equal(instance.data.loginVisible, true);
+  const markup = fs.readFileSync(path.join(__dirname, "../miniprogram/pages/account/index.wxml"), "utf8");
+  assert.match(markup, /<login-sheet[^>]*visible="{{loginVisible}}"/);
+});
+{
+  const entry = "components/login-sheet/index.js";
   for (const [detail, expected] of [
     [{ errMsg: "getPhoneNumber:fail user deny" }, "你取消了"],
     [{ errMsg: "getPhoneNumber:fail no permission", errCode: 123 }, "暂未开放"],

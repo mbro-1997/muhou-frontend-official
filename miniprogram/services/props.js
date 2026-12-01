@@ -2,7 +2,6 @@ const uploadBatch = require("./upload-batch");
 const http = require("./http"),
   session = require("../session/storage"),
   shared = require("./verification");
-const env = require("../config/environment");
 const query = (q) =>
   Object.entries(q)
     .filter(([, v]) => v !== "" && v !== null && v !== undefined)
@@ -23,6 +22,7 @@ const request = async (path, method = "GET", body, key) => {
       false,
       body,
       key ? { "Idempotency-Key": key } : {},
+      { readOnly: method === "POST" && path === "me/prop-materials/view" },
     );
     if (changesBrowse) require("./prop-browser-store").invalidate();
     return result;
@@ -153,48 +153,30 @@ async function materialize(images) {
   await uploadBatch(jobs);
   return out;
 }
-function downloadImage(path) {
-  const owner = session.capture();
-  if (!owner.token) return Promise.reject(Error("请登录原工厂账号后查看图片"));
-  if (!env.baseUrl) return Promise.reject(Error("当前版本尚未配置服务地址"));
-  return new Promise((resolve, reject) => {
-    wx.downloadFile({
-      url: env.baseUrl + path,
-      header: { Authorization: "Bearer " + owner.token },
-      timeout: 20000,
-      success(result) {
-        if (!session.isCurrent(owner)) return reject(new session.StaleSessionError());
-        if (result.statusCode === 200 && result.tempFilePath) return resolve(result.tempFilePath);
-        if (result.statusCode === 401) return reject(Error("登录已失效，请重新登录"));
-        if (result.statusCode === 403 || result.statusCode === 404)
-          return reject(Error("图片不可用或无查看权限，请刷新资料"));
-        reject(Error("图片下载失败，请稍后重试"));
-      },
-      fail(error) {
-        if (!session.isCurrent(owner)) return reject(new session.StaleSessionError());
-        if (/auth|permission|privacy|denied|权限|授权|隐私|拒绝/i.test(error?.errMsg || ""))
-          return reject(Error("图片下载被限制，请检查微信或小程序授权"));
-        reject(Error("图片下载失败，请稍后重试"));
-      },
-    });
-  });
+function signedImageValid(image) {
+  if (!image?.url || !image.expiresAt) return false;
+  const time = image.expiresAt.replace(" ", "T");
+  return Date.parse(/Z$|[+-]\d\d:\d\d$/.test(time) ? time : time + "+08:00") > Date.now();
 }
-function photoFile({ sourceType, sourceId, section, index }) {
-  return downloadImage("/api/me/prop-materials/content?" + query({ sourceType, sourceId, section, index }));
-}
-function qrImageFile(id) {
-  return downloadImage("/api/me/prop-qr/" + encodeURIComponent(id) + "/image");
+function downloadLabelCode(image) {
+  if (!signedImageValid(image)) return Promise.reject(Error("原码链接已过期或不可用"));
+  return new Promise((resolve, reject) => wx.downloadFile({
+    url: image.url,
+    timeout: 20000,
+    success(result) {
+      if (result.statusCode === 200 && result.tempFilePath) resolve(result.tempFilePath);
+      else reject(Error("标签原码图片下载失败，请重试"));
+    },
+    fail(error) {
+      const denied = /auth|permission|privacy|denied|权限|授权|隐私|拒绝/i.test(error?.errMsg || "");
+      reject(Error(denied ? "图片下载被限制，请检查微信或小程序授权" : "图片下载失败，请稍后重试"));
+    },
+  }));
 }
 function confirmLabel(qr) {
   return command("label-" + qr.targetId, "label_confirm",
     "me/prop-instances/" + qr.targetId + "/label-confirm",
     { qrCode: qr.qrCode, expectedVersion: qr.snVersion });
-}
-async function preview(locator) {
-  const owner = session.capture();
-  const file = await photoFile(locator);
-  session.assertCurrent(owner);
-  wx.previewImage({ urls: [file] });
 }
 module.exports = {
   request,
@@ -205,8 +187,7 @@ module.exports = {
   command,
   resume,
   materialize,
-  photoFile,
-  qrImageFile,
+  signedImageValid,
+  downloadLabelCode,
   confirmLabel,
-  preview,
 };

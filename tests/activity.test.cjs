@@ -38,6 +38,8 @@ function fixture() {
     require: (name) =>
       name === "./activity"
         ? activity
+        : name.endsWith("/state") ? { remembersScroll: () => false, scroll() {} }
+        : name.endsWith("/guard") ? { protectedRoute: () => false }
         : {
             capture: () => ({ token }),
             isCurrent: (owner) => owner.token === token,
@@ -51,7 +53,8 @@ function fixture() {
     fs.readFileSync(path.join(root, "session/page.js"), "utf8"),
     pageContext
   );
-  pageContext.module.exports({ onShow() {}, load() {}, goAccount() {} });
+  pageContext.module.exports({ data: {}, onShow() {}, load() {}, onSelect() {} });
+  page.setData = values => Object.assign(page.data, values);
   return {
     activity,
     page,
@@ -69,7 +72,7 @@ test("foreground, routes and taps share one minute budget; background and automa
   const f = fixture();
   await f.activity.show();
   f.page.onShow();
-  f.page.goAccount({ type: "tap" });
+  f.page.onSelect({ type: "tap" });
   await flush();
   assert.equal(f.calls.length, 1);
   f.advance(60000);
@@ -79,7 +82,7 @@ test("foreground, routes and taps share one minute budget; background and automa
   f.activity.hide();
   f.advance(60000);
   f.page.onShow();
-  f.page.goAccount({ type: "tap" });
+  f.page.onSelect({ type: "tap" });
   f.page.load();
   await flush();
   assert.equal(f.calls.length, 2);
@@ -89,7 +92,7 @@ test("foreground, routes and taps share one minute budget; background and automa
   f.page.load();
   await flush();
   assert.equal(f.calls.length, 3);
-  f.page.goAccount({ type: "tap" });
+  f.page.onSelect({ type: "tap" });
   await flush();
   assert.equal(f.calls.length, 4);
   assert.ok(f.calls.every((c) => c.interactive));
@@ -109,11 +112,12 @@ test("visitor never reports; new credential gets its own budget", async () => {
   assert.equal(f.calls.length, 2);
 });
 test("every production page uses centralized lifecycle; account default read is background", () => {
-  for (const name of JSON.parse(fs.readFileSync(path.join(root,"app.json"),"utf8")).pages)
-    assert.match(
-      fs.readFileSync(path.join(root, name+".js"), "utf8"),
-      /session\/page/
-    );
+  const mini = require("./support/planning-fixture.cjs");
+  for (const name of JSON.parse(fs.readFileSync(path.join(root,"app.json"),"utf8")).pages) {
+    const page = mini.fixture(name.slice("pages/".length)).page;
+    assert.equal(typeof page.restoreNavigationState, "function", name);
+    assert.equal(typeof page.navigationBack, "function", name);
+  }
   assert.match(
     fs.readFileSync(path.join(root, "services/account.js"), "utf8"),
     /interactive\s*=\s*false/

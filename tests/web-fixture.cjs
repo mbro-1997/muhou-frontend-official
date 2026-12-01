@@ -52,7 +52,7 @@ function fixture(options = {}) {
         "\nexport { " +
         exportsList.join(",") +
         " };";
-    const code = ts.transpileModule(source, {
+    const code = ts.transpileModule(source.replaceAll("import.meta.env.DEV", "false"), {
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
         target: ts.ScriptTarget.ES2022,
@@ -95,6 +95,7 @@ function fixture(options = {}) {
             pending.push({ url, options, resolve, reject })
           ),
         require(name) {
+          name = name.replace(/\?responses$/, "");
           if (name === "vue") return vue;
           if (options.mocks?.[name]) return options.mocks[name];
           if (name === "element-plus") return {ElMessageBox: {confirm: async () => {}}};

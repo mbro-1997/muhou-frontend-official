@@ -6,13 +6,14 @@ import DeskRegister from "../../components/DeskRegister.vue";
 import RolePermissions, { type GrantNode } from "../system/RolePermissions.vue";
 import PlatformRules from "./PlatformRules.vue";
 import OperationsOverview from "./OperationsOverview.vue";
-import { computed, ref, watch } from "vue";
+import { computed, ref, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { api, ApiError, refreshCsrf, requestErrorText } from "../../api/http";
-import { me } from "../../session/state";
+import { me, invalidateIdentityCache } from "../../session/state";
 import { useSessionView } from "../../session/view";
 import {
   type Row,
+  type Dashboard,
   pages,
   labels,
   filterStates,
@@ -24,11 +25,13 @@ import {
   ruleChoices,
   opts,
 } from "./administration-display";
-const route = useRoute(),
-  section = computed(() => route.path.split("/").pop() || "dashboard"),
-  config = computed(() => pages[section.value]),
-  base = computed(() => "/api/admin/" + config.value.endpoint);
+const route = useRoute();
+const section = route.path.split("/").pop() ?? "";
+const config = pages[section];
+if (!config) throw new Error("未配置管理端页面 " + route.path);
+const base = "/api/admin/" + config.endpoint;
 const allowed = (p: string) => me.value?.permissions.includes("admin:" + p) === true;
+const dashboard = ref<Dashboard | null>(null);
 const rows = ref<Row[]>([]),
   detail = ref<Row | null>(null),
   filters = ref<Row>({}),
@@ -56,7 +59,7 @@ function addGrantNode() {
   message.value = "";
 }
 const pending = ref<{ url: string; body: Row; key: string } | null>(null);
-const pendingKey = computed(() => "mj.adminCommand." + me.value?.userId + "." + section.value);
+const pendingKey = computed(() => "mj.adminCommand." + me.value?.userId + "." + section);
 const recoverAccount = ref(false);
 function persist() {
   if (!pending.value) return;
@@ -85,6 +88,7 @@ const view = useSessionView(() => {
   detail.value = null;
   form.value = null;
   pending.value = null;
+  dashboard.value = null;
   grantNodes.value = [];
   grantSelection.value = [];
   message.value = "";
@@ -102,29 +106,28 @@ async function load() {
   message.value = "";
   loading.value = true;
   try {
-    let data: Row;
-    const single = ["dashboard", "role-grants"].includes(section.value);
-    if (single) {
-      data = await api<Row>(base.value);
+    if (section === "dashboard") {
+      const data = await api<Dashboard>(base);
+      if (token === serial && view.current(owner)) dashboard.value = data;
+    } else if (section === "role-grants") {
+      const data = await api<{ roleCode: string; roleId: string; menuIds: string[]; snapshotToken: string }>(base);
       if (token !== serial || !view.current(owner)) return;
-      if (section.value === "role-grants") {
-        const nodes = allowed("menu:manage")
-          ? await api<GrantNode[]>("/api/admin/system/menus")
-          : data.menuIds.map((id: string) => ({
-              id,
-              menuName: id,
-              children: [],
-            }));
-        if (token === serial && view.current(owner)) {
-          grantNodes.value = nodes;
-          grantSelection.value = [...data.menuIds];
-          detail.value = data;
-        }
-      } else detail.value = data;
+      const nodes = allowed("menu:manage")
+        ? await api<GrantNode[]>("/api/admin/system/menus")
+        : data.menuIds.map((id: string) => ({
+            id,
+            menuName: id,
+            children: [],
+          }));
+      if (token === serial && view.current(owner)) {
+        grantNodes.value = nodes;
+        grantSelection.value = [...data.menuIds];
+        detail.value = data;
+      }
     } else {
       const q = suffix();
       q.set("page", String(page.value));
-      data = await api<Row>(base.value + "?" + q);
+      const data = await api<{ items: Row[]; total: string }>(base + "?" + q);
       if (token === serial && view.current(owner)) {
         rows.value = data.items;
         total.value = data.total;
@@ -133,6 +136,7 @@ async function load() {
   } catch (e) {
     if (token === serial && view.current(owner)) {
       message.value = requestErrorText(e, "查询失败");
+      dashboard.value = null;
       rows.value = [];
       detail.value = null;
     }
@@ -140,30 +144,20 @@ async function load() {
     if (token === serial && view.current(owner)) loading.value = false;
   }
 }
-watch(
-  section,
-  () => {
-    detail.value = null;
-    form.value = null;
-    pending.value = null;
-    page.value = 1;
-    rows.value = [];
-    filters.value = Object.fromEntries(config.value.filters.map((key) => [key, ""]));
-    extraGrant.value = "";
-    restore();
-    void load();
-  },
-  { immediate: true }
-);
+onMounted(() => {
+  filters.value = Object.fromEntries(config.filters.map((key) => [key, ""]));
+  restore();
+  void load();
+});
 async function inspect(row: Row, openDraft = false) {
   const token = ++serial,
     owner = view.capture();
   try {
-    const value = await api<Row>(base.value + "/" + (row.id || row.userId));
+    const value = await api<Row>(base + "/" + (row.id || row.userId));
     if (token === serial && view.current(owner)) {
       detail.value = value;
       form.value = null;
-      if (openDraft && section.value === "rules" && value.status === "draft" && allowed("rule:manage")) {
+      if (openDraft && section === "rules" && value.status === "draft" && allowed("rule:manage")) {
         editRule();
         returnDraftToList.value = true;
       }
@@ -202,8 +196,8 @@ function editRule(copy = false) {
   for (const k of Object.keys(model)) model[k] = detail.value?.[k] ?? model[k];
   if (copy) {
     model.ruleVersion = "";
-    begin("新建规则草稿", base.value, model);
-  } else begin("保存草稿", base.value + "/" + detail.value?.id + "/save", model);
+    begin("新建规则草稿", base, model);
+  } else begin("保存草稿", base + "/" + detail.value?.id + "/save", model);
 }
 function build() {
   const b = { ...form.value };
@@ -229,8 +223,7 @@ function build() {
 }
 async function save() {
   if (busy.value || !form.value) return;
-  const owner = view.capture(),
-    which = section.value;
+  const owner = view.capture();
   if (!pending.value) {
     pending.value = {
       url: target.value,
@@ -247,16 +240,17 @@ async function save() {
   try {
     await refreshCsrf();
     const updated = await api<Row>(p.url, "POST", p.body, true, p.key);
-    if (view.current(owner) && which === section.value) {
+    if (view.current(owner)) {
       sessionStorage.removeItem(pendingKey.value);
       pending.value = null;
       form.value = null;
+      if (section === "role-grants" || section === "accounts") invalidateIdentityCache();
       detail.value = action.value === "发补偿券" ? detail.value : updated;
       await load();
       message.value = "已保存";
     }
   } catch (e) {
-    if (view.current(owner) && which === section.value) {
+    if (view.current(owner)) {
       message.value = requestErrorText(e, "结果待核对");
       if (e instanceof ApiError && e.outcome === "business-rejection") {
         pending.value = null;
@@ -274,7 +268,7 @@ async function save() {
 async function download() {
   const owner = view.capture();
   try {
-    const res = await fetch(base.value + "/export?" + suffix(), {
+    const res = await fetch(base + "/export?" + suffix(), {
       credentials: "same-origin",
       cache: "no-store",
     });
@@ -285,16 +279,16 @@ async function download() {
     const url = URL.createObjectURL(blob),
       a = document.createElement("a");
     a.href = url;
-    a.download = config.value.title + ".csv";
+    a.download = config.title + ".csv";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (e) {
     if (view.current(owner)) message.value = requestErrorText(e);
   }
 }
-useDetailScroll(() => section.value !== "dashboard" && (!!detail.value || !!form.value));
+useDetailScroll(() => section !== "dashboard" && (!!detail.value || !!form.value));
 function resetFilters() {
-  filters.value = Object.fromEntries(config.value.filters.map((key) => [key, ""]));
+  filters.value = Object.fromEntries(config.filters.map((key) => [key, ""]));
   page.value = 1;
   return load();
 }
@@ -302,7 +296,7 @@ function resetFilters() {
 <template>
   <OperationsOverview
     v-if="section === 'dashboard'"
-    :data="detail"
+    :data="dashboard"
     :message="message"
     :cases="allowed('case:list')"
     @retry="load" />

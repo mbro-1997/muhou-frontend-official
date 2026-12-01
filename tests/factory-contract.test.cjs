@@ -5,8 +5,7 @@ const test = require("node:test"),
 const { createRequire } = require("node:module"),
   web = createRequire(path.resolve(__dirname, "../admin-web/package.json"));
 const Ajv = web("ajv/dist/2020.js"),
-  contract = require("../admin-web/src/api/d2b.contract.json"),
-  mini = require("../miniprogram/services/factory-contract");
+  contract = require("../admin-web/src/api/d2b.contract.json");
 const evidence = process.env.MJ_EVIDENCE_DIR;
 const records = evidence
   ? fs
@@ -57,12 +56,6 @@ for (const [route, ops] of Object.entries(contract.paths))
             validate(r.body),
             JSON.stringify({ status: r.status, errors: validate.errors }),
           );
-          if (
-            r.status === 200 &&
-            route.startsWith("/api/me/") &&
-            route !== "/api/me/factory-materials"
-          )
-            mini.assertResponse(r.path, r.method, r.body.data);
           if (!route.startsWith("/api/admin/")) {
             assert.ok(require("../miniprogram/services/response-contract").accepts(r.path, r.method, r.status, r.body), "mini operation envelope must match");
           }

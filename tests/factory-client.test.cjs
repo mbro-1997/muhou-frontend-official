@@ -3,7 +3,7 @@ const test = require("node:test"),
   fs = require("node:fs"),
   path = require("node:path"),
   vm = require("node:vm");
-function fixture(pageName, context = {}, realHttp = false, realContract = false) {
+function fixture(pageName, context = {}, realHttp = false) {
   const base = path.resolve(__dirname, "../miniprogram"),
     modules = new Map(),
     pending = [],
@@ -13,6 +13,7 @@ function fixture(pageName, context = {}, realHttp = false, realContract = false)
   let options;
   const app = { globalData: { context: null } };
   const wx = {
+    showToast() {},
     getStorageSync: (k) => storage.get(k),
     setStorageSync: (k, v) => storage.set(k, v),
     removeStorageSync: (k) => storage.delete(k),
@@ -53,8 +54,6 @@ function fixture(pageName, context = {}, realHttp = false, realContract = false)
                 pending.push({ args, resolve, reject }),
               ),
           };
-        if (target.endsWith("/services/factory-contract.js") && !realContract)
-          return { assertResponse: (_p, _m, v) => v };
         if (target.endsWith("/config/environment.js"))
           return { baseUrl: "https://fixture.invalid" };
         if (target.endsWith("/session/activity.js"))
@@ -365,7 +364,7 @@ for (const [name, file] of [
 
 // Regression: Node's JSON require and a mocked parser hid a real mini runtime failure.
 test('mini JS module regression: new account reaches invitation using real factory parser', async () => {
-  const f = fixture('index', {roleCode:null, registrationStage:'new'}, true, true);
+  const f = fixture('index', {roleCode:null, registrationStage:'new'}, true);
   const task = f.page.load(); await tick();
   assert.equal(f.wire.length, 1);
   assert.ok(f.wire[0].url.endsWith('/factory-onboarding/current'));
@@ -377,7 +376,7 @@ test('mini JS module regression: new account reaches invitation using real facto
   assert.deepEqual(f.nav, ['/pages/factory/invite']);
 });
 test('mini JS module regression: invitation success reaches form using real factory parser', async () => {
-  const f = fixture('invite', {roleCode:null, registrationStage:'factory_invite_locked'}, true, true);
+  const f = fixture('invite', {roleCode:null, registrationStage:'factory_invite_locked'}, true);
   f.page.data.code = 'FIXTURE-ONLY';
   const task = f.page.claim(); await tick();
   assert.ok(f.wire[0].url.endsWith('/factory-invitations/claim'));
@@ -388,7 +387,7 @@ test('mini JS module regression: invitation success reaches form using real fact
 });
 test('mini JS module regression: common factory parser retains success validation and rejects malformed data', async () => {
   const source = require('../../../开发交接/D2-准入与道具可租/契约/C-D2-B工厂准入与资料管理.openapi.json');
-  const f = fixture(undefined, {}, true, true);
+  const f = fixture(undefined, {}, true);
   for (const [route, ops] of Object.entries(source.paths)) {
     if (!route.startsWith('/api/me/')) continue;
     for (const [method, op] of Object.entries(ops)) {
@@ -400,9 +399,9 @@ test('mini JS module regression: common factory parser retains success validatio
       assert.equal(await task, sample.value.data, op.operationId);
     }
   }
-  const broken = fixture(undefined, {}, false, true);
+  const broken = fixture(undefined, {}, true);
   const task = broken.api.request('factory-onboarding/current');
-  broken.pending[0].resolve({application:null});
+  broken.wire[0].success({statusCode:200, data:{code:'OK', message:'成功', traceId:'a'.repeat(32), data:{application:null}}});
   await assert.rejects(task, e=>e.reason==='UNKNOWN_RESPONSE');
 });
 

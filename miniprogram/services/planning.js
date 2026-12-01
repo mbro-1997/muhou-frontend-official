@@ -1,6 +1,5 @@
 const http = require("./http"),
-  session = require("../session/storage"),
-  images = require("./public-images");
+  session = require("../session/storage");
 const revision = { value: 0, addresses: 0 };
 function changed(path) {
   revision.value++;
@@ -48,7 +47,6 @@ function display(item) {
     ...item,
     remark: item.remark || "",
     stylesText: (item.display.styleLabels || []).join(" / "),
-    display: { ...item.display, image: images.accept(item.display.image) },
     rent: item.display.prices
       ? money(item.display.prices.dailyRentPriceFen)
       : "",

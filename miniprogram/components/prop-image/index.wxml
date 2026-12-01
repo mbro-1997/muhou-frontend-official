@@ -1,2 +1,3 @@
-<image wx:if="{{source}}" class="image" src="{{source}}" mode="{{mode}}" binderror="failed"/>
+<image wx:if="{{source}}" class="image" src="{{source}}" mode="{{mode}}" data-source="{{source}}" binderror="failed" catchtap="preview"/>
+<view wx:elif="{{error}}" class="fallback" catchtap="retry">{{error}} · 重试</view>
 <view wx:else class="fallback">{{loading ? '加载中…' : fallback}}</view>

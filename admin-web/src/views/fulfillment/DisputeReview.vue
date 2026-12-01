@@ -2,13 +2,12 @@
 import DeskFilters from "../../components/DeskFilters.vue";
 import { ElMessageBox } from "element-plus";
 import DeskPager from "../../components/DeskPager.vue";
-import "element-plus/es/components/message-box/style/css";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskQueueMetrics from "../../components/DeskQueueMetrics.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import DeskPanel from "../../components/DeskPanel.vue";
 import "../trading/trading.css";
-import { computed, ref, watch } from "vue";
+import { computed, ref, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { api, refreshCsrf } from "../../api/http";
 import { command, hasPending, recover, query, money, time, tradeError } from "../../api/trading";
@@ -344,15 +343,10 @@ async function confirm() {
   if (session.current(owner) && detail.value === record && record.decision === decision && confirmable.value)
     return action("decision-confirm", { decisionId: decision.id });
 }
-watch(
-  () => route.path,
-  () => {
-    reset();
-    order.value = typeof route.query.orderId === "string" ? route.query.orderId : "";
-    if (collections[kind.value]) list();
-  },
-  { immediate: true }
-);
+onMounted(() => {
+  order.value = typeof route.query.orderId === "string" ? route.query.orderId : "";
+  if (collections[kind.value]) void list();
+});
 useDetailScroll(() => !!detail.value);
 function resetFilters() {
   order.value = "";

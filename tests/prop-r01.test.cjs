@@ -18,6 +18,7 @@ const fields = {
   materialDesc: "木质",
   fireResistantCode: "no",
   weightKg: "1.00",
+  packagingFactorBps: 10000,
   transportSuggestion: "专车",
   dailyRentPriceFen: 10000,
   depositAmountFen: 0,

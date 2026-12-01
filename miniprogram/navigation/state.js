@@ -30,4 +30,4 @@ function restore(page) {
   page._navigationRestore = saved.top;
 }
 function scroll(page){if(page._navigationRestore!==undefined&&wx.pageScrollTo){wx.pageScrollTo({scrollTop:page._navigationRestore,duration:0});delete page._navigationRestore;}}
-module.exports={identity:()=>principal+":"+factoryId,bind,save,forget,restore,scroll};
+module.exports={remembersScroll: route => Object.prototype.hasOwnProperty.call(fields, route),identity:()=>principal+":"+factoryId,bind,save,forget,restore,scroll};

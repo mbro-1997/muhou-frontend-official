@@ -130,4 +130,4 @@ module.exports = (factory) =>
     create() {
       wx.navigateTo({ url: '/pages/custom/form' });
     },
-  });
+  }, factory ? "pages/factory/custom" : "pages/custom/index");

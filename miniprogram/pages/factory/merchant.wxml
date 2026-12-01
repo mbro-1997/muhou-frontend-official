@@ -1,4 +1,114 @@
-<view class="trade">
-<button wx:if="{{pending}}" bindtap="recover" disabled="{{busy}}">查询原操作结果</button>
-
-  <view wx:if="{{busy && !detail && !message}}" class="mj-read-state"><mj-loading label="正在读取收款账户"/></view><view wx:if="{{message}}" class="feedback">{{message}}<button bindtap="load">刷新账户</button></view><block wx:if="{{detail}}"><view class="section hero"><view class="row"><text class="heading">微信平台收付通</text><text class="badge">{{detail.label}}</text></view><view class="muted">完成商户进件和分账能力开通后，才可参与新的租赁付款。</view></view><view class="section"><view class="heading">收款主体</view><view class="row"><text>主体名称</text><text>{{detail.subjectName || '暂未提供'}}</text></view></view><view class="section"><view class="heading">渠道信息</view><view class="row"><text>二级商户号</text><text>{{detail.subMerchantMasked||'尚未取得'}}</text></view><view class="row"><text>分账能力</text><text>{{detail.profitLabel}}</text></view><view class="row"><text>最近同步</text><text>{{detail.lastSyncedAtText||'暂无'}}</text></view></view><view wx:if="{{!detail.onboardingAvailable && detail.nextAction==='contact_platform'}}" class="notice">自助进件尚未开放，可联系平台办理。</view><view class="notice">银行卡等敏感资料由微信收集。账户受限时，既有订单仍可查询和处理合法退款。</view><button wx:if="{{detail.actionUrl}}" bindtap="copy">复制微信办理链接</button><view wx:if="{{detail.actionUrl}}" class="muted">使用浏览器打开微信提供的链接继续办理。</view><view class="footer"><button class="secondary" bindtap="sync" disabled="{{busy}}">同步收款状态</button><button wx:if="{{detail.onboardingAvailable}}" class="primary" bindtap="onboard" disabled="{{busy}}">开始微信进件</button></view></block></view>
+<view class="merchant">
+  <view wx:if="{{message}}" class="notice">{{message}}</view>
+  <view wx:if="{{chooser}}" class="sheet">
+    <view class="topline"><text class="title">选择{{fieldLabels[chooser]}}</text><button class="link" bindtap="closeChooser">取消</button></view>
+    <input class="field" placeholder="按名称搜索" value="{{search}}" bindinput="searchOptions"/>
+    <text wx:if="{{optionCount > 60}}" class="sub">共 {{optionCount}} 项，输入名称可缩小范围</text>
+    <text wx:if="{{!optionCount}}" class="sub">没有匹配项，请核对名称或地区</text>
+    <scroll-view scroll-y class="options"><button wx:for="{{options}}" wx:key="code" data-index="{{index}}" bindtap="chooseOption" class="option">{{item.name}}</button></scroll-view>
+  </view>
+  <block wx:elif="{{screen === 'unknown'}}">
+    <view class="hero"><text class="over">微信平台收付通</text><text class="headline">查询原申请</text><text>恢复连接后，可在这里查看微信的受理结果。</text></view>
+    <button class="primary" disabled="{{busy}}" bindtap="load">查询原申请结果</button>
+  </block>
+  <block wx:elif="{{screen === 'account'}}">
+    <block wx:if="{{detail}}">
+      <view class="hero">
+        <text class="over">{{detail.subjectName}} · 收款账户</text>
+        <text class="headline">{{detail.accountStatus === 'active' ? '微信收款账户已开通' : (progress.label || detail.label)}}</text>
+        <text wx:if="{{detail.accountStatus === 'active'}}">{{detail.canCollect ? '可参与租赁收款' : '暂不具备新的租赁收款条件'}}</text>
+        <text wx:elif="{{detail.accountStatus === 'not_applied'}}">核对入驻资料，开通本厂的微信收款账户。</text>
+        <text wx:elif="{{detail.accountStatus === 'frozen'}}">请联系幕间核查微信返回的限制。</text>
+        <text wx:elif="{{detail.accountStatus === 'closed'}}">本次申请已结束，可重新发起申请。</text>
+        <text wx:elif="{{detail.accountStatus === 'rejected'}}">请按微信意见补齐资料，再提交原申请。</text>
+        <text wx:elif="{{progress.state === 'NEED_SIGN'}}">请本次申请登记的管理员用本人实名微信扫码。</text>
+        <text wx:elif="{{progress.state === 'ACCOUNT_NEED_VERIFY'}}">请按本次返回的指引完成账户验证。</text>
+        <text wx:else>微信正在办理，可随时回到这里查看进度。</text>
+      </view>
+      <view wx:if="{{detail.accountStatus === 'active'}}" class="card">
+        <text class="title">账户信息</text>
+        <view class="row"><text>收款主体</text><text>{{detail.subjectName}}</text></view>
+        <view class="row"><text>二级商户号</text><text>{{detail.subMerchantMasked || '暂无'}}</text></view>
+        <view class="row"><text>分账能力</text><text>{{detail.sharingLabel}}</text></view>
+        <view wx:if="{{detail.lastSyncedAtText}}" class="row"><text>最近同步</text><text>{{detail.lastSyncedAtText}}</text></view>
+      </view>
+      <block wx:else>
+        <view wx:if="{{progress.legalValidationUrl}}" class="card"><text class="title">法人身份验证</text><text class="sub">请营业执照登记的法定代表人使用本人微信扫码。</text><button class="secondary" data-kind="legal" bindtap="showCode">查看法人验证二维码</button></view>
+        <view wx:if="{{progress.remittance}}" class="card">
+          <text class="title">对公账户汇款验证</text>
+          <text wx:if="{{progress.expired}}" class="notice">原指引已截止或截止时间无法确认，请先刷新。</text>
+          <block wx:else><view class="row"><text>汇款金额</text><text>¥{{progress.amountText}}</text></view>
+          <view class="row"><text>汇款备注</text><text selectable>{{progress.remittance.remark}}</text></view>
+          <view class="row"><text>截止时间</text><text>{{progress.remittance.deadline}}</text></view>
+          <button class="secondary" bindtap="toggleGuide">{{guide ? '收起汇款指引' : '查看完整汇款指引'}}</button>
+          <block wx:if="{{guide}}"><view class="row"><text>付款户名</text><text>{{progress.remittance.payerName}}</text></view>
+          <view wx:if="{{progress.remittance.payerAccount}}" class="row"><text>指定付款账号</text><text selectable>{{progress.remittance.payerAccount}}</text></view>
+          <view class="row"><text>收款户名</text><text>{{progress.remittance.recipientName}}</text></view><view class="row"><text>收款账号</text><text selectable>{{progress.remittance.recipientAccount}}</text></view>
+          <view class="row"><text>收款银行</text><text>{{progress.remittance.recipientBank}}</text></view><view class="row"><text>收款地区</text><text>{{progress.remittance.city}}</text></view></block></block>
+        </view>
+        <view wx:if="{{progress.signUrl}}" class="card"><text class="title">签署微信支付协议</text><text class="sub">由本次进件登记的本厂管理员扫码办理。</text><button class="secondary" data-kind="sign" bindtap="showCode">查看签约二维码</button></view>
+        <view wx:if="{{progress.issues.length}}" class="card"><text class="title">微信审核意见</text>
+          <view wx:for="{{progress.issues}}" wx:key="key" class="issue"><text>{{item.reason}}</text><button wx:if="{{detail.accountStatus === 'rejected'}}" class="link" data-target="{{item.target}}" bindtap="begin" disabled="{{busy}}">修改对应资料</button></view>
+        </view>
+        <view wx:if="{{progress}}" class="card"><text class="title">办理信息</text>
+          <view class="row"><text>业务申请编号</text><text selectable>{{progress.requestNo}}</text></view>
+          <view class="row"><text>微信申请单号</text><text selectable>{{progress.applymentId}}</text></view>
+          <view wx:if="{{progress.signState === 'SIGNED'}}" class="row"><text>协议签约</text><text>已签约</text></view>
+        </view>
+      </block>
+      <button wx:if="{{detail.accountStatus === 'not_applied' || detail.accountStatus === 'closed' || detail.accountStatus === 'rejected'}}" class="primary" disabled="{{busy}}" bindtap="begin">{{detail.accountStatus === 'rejected' ? '修改后重新提交' : '开通收款'}}</button>
+      <button wx:if="{{detail.accountStatus !== 'not_applied' && detail.accountStatus !== 'closed'}}" class="secondary" disabled="{{busy}}" bindtap="refresh">刷新账户状态</button>
+    </block>
+    <view wx:elif="{{busy}}" class="card"><mj-loading label="正在读取收款账户"/></view>
+    <button wx:else class="secondary" bindtap="load">重新读取账户</button>
+  </block>
+  <block wx:else>
+    <view class="steps"><text class="{{screen==='subject'?'current':''}}">确认主体</text><text>›</text><text class="{{screen==='fields'?'current':''}}">补齐资料</text><text>›</text><text class="{{screen==='review'?'current':''}}">确认提交</text></view>
+    <block wx:if="{{screen === 'subject'}}">
+      <view class="hero"><text class="over">幕间已审核的工厂</text><text class="headline">确认经营主体</text><text>本次开通使用以下入驻资料。</text></view>
+      <view class="card"><view class="row"><text>工厂</text><text>{{form.factoryName}}</text></view><view class="row"><text>统一社会信用代码</text><text>{{form.creditCode}}</text></view><view class="row"><text>营业执照</text><text>{{form.hasLicense?'可复用已审核副本':'需上传原件'}}</text></view>
+      <checkbox-group bindchange="confirmSubject"><label class="check"><checkbox value="yes" checked="{{confirmed}}"/>我确认上述资料属于本厂，本次按境内企业对公开户，法定代表人为唯一最终受益人，使用大陆居民身份证办理。</label></checkbox-group></view>
+      <button class="primary" bindtap="enterFields" disabled="{{busy || !confirmed}}">下一步 · 补齐资料</button>
+    </block>
+    <block wx:elif="{{screen === 'fields'}}">
+      <view wx:if="{{progress.issues.length}}" class="notice"><text wx:for="{{progress.issues}}" wx:key="key" class="line">{{item.reason}}</text></view>
+      <view class="card"><text class="title">营业执照</text>
+        <label id="field-companyName">登记名称<input class="field" value="{{draft.companyName}}" data-name="companyName" bindinput="edit" maxlength="128" placeholder="按营业执照填写公司全称"/></label>
+        <label id="field-registeredAddress">注册地址<input class="field" value="{{draft.registeredAddress}}" data-name="registeredAddress" bindinput="edit" maxlength="255" placeholder="按营业执照核对"/></label>
+        <button class="upload" id="field-license" data-name="license" disabled="{{photoBusy || !form.channelConfigured}}" bindtap="photo">{{photos.license?'营业执照已上传 · 更换':(form.hasLicense?'使用入驻营业执照 · 可更换':'上传营业执照')}}</button>
+      </view>
+      <view class="card" id="field-signerRole"><text class="title">本次由谁签约</text><radio-group bindchange="changeRole"><label class="check"><radio value="legal" checked="{{draft.signerRole==='legal'}}"/>法定代表人本人</label><label class="check"><radio value="agent" checked="{{draft.signerRole==='agent'}}"/>公司授权的经办人</label></radio-group>
+        <label id="field-phone">签约人实名手机号<input class="field" type="number" maxlength="11" value="{{draft.phone}}" data-name="phone" bindinput="edit"/></label>
+      </view>
+      <block wx:for="{{persons}}" wx:key="role">
+        <view wx:if="{{item.role==='legal' || draft.signerRole==='agent'}}" class="card">
+          <text class="title">{{item.title}}身份证</text>
+          <label id="field-{{item.name}}">姓名<input class="field" value="{{draft[item.name]}}" data-name="{{item.name}}" bindinput="edit" maxlength="100"/></label>
+          <label id="field-{{item.number}}">身份证号码<input class="field" type="idcard" value="{{draft[item.number]}}" maxlength="18" data-name="{{item.number}}" bindinput="edit"/></label>
+          <view class="pair"><button class="upload" id="field-{{item.front}}" data-name="{{item.front}}" bindtap="photo" disabled="{{photoBusy || !form.channelConfigured}}">{{photos[item.front]?'已上传 · 更换人像面':'上传人像面'}}</button><button class="upload" id="field-{{item.back}}" data-name="{{item.back}}" bindtap="photo" disabled="{{photoBusy || !form.channelConfigured}}">{{photos[item.back]?'已上传 · 更换国徽面':'上传国徽面'}}</button></view>
+          <label id="field-{{item.begin}}">有效期起始日<picker mode="date" start="1900-01-01" value="{{draft[item.begin]}}" data-name="{{item.begin}}" bindchange="edit" class="field">{{draft[item.begin] || '选择日期'}}</picker></label>
+          <label id="field-{{item.end}}">有效期截止日<picker mode="date" end="2199-12-31" disabled="{{draft[item.end]==='长期'}}" value="{{draft[item.end]==='长期'?'':draft[item.end]}}" data-name="{{item.end}}" bindchange="edit" class="field">{{draft[item.end] || '选择日期'}}</picker></label>
+          <checkbox-group data-name="{{item.end}}" bindchange="longTerm"><label class="check"><checkbox value="long" checked="{{draft[item.end]==='长期'}}"/>长期有效</label></checkbox-group>
+        </view>
+      </block>
+      <view class="card"><text class="title">对公结算账户</text>
+        <view class="row"><text>开户户名</text><text>{{draft.companyName || '与执照登记名称一致'}}</text></view>
+        <button class="select" id="field-bank" disabled="{{!form.channelConfigured}}" data-level="bank" bindtap="openChooser">开户银行 <text>{{selection.bank.name || '请选择'}} ›</text></button>
+        <block wx:if="{{selection.bank.needBankBranch}}"><button class="select" data-level="province" bindtap="openChooser">开户省份 <text>{{selection.province.name || '请选择'}} ›</text></button>
+        <button wx:if="{{selection.province}}" class="select" data-level="city" bindtap="openChooser">开户城市 <text>{{selection.city.name || '请选择'}} ›</text></button>
+        <button wx:if="{{selection.city}}" class="select" id="field-branch" data-level="branch" bindtap="openChooser">开户支行 <text>{{selection.branch.name || '请选择'}} ›</text></button></block>
+        <label id="field-accountNumber">对公银行账号<input class="field" type="number" maxlength="128" value="{{draft.accountNumber}}" data-name="accountNumber" bindinput="edit"/></label>
+      </view>
+      <view class="card"><text class="title">经营信息</text><label id="field-shortName">商户简称<input class="field" data-name="shortName" bindinput="edit" maxlength="64" value="{{draft.shortName}}" placeholder="买家付款时看到的名称"/></label>
+        <label id="field-storeUrl">店铺主页链接<input class="field" data-name="storeUrl" bindinput="edit" maxlength="1024" value="{{draft.storeUrl}}" placeholder="可直接访问本厂店铺的链接"/></label>
+        <text class="sub">证件和对公账号经幕间中转至微信支付。驳回后需重新填写敏感资料。</text></view>
+      <button class="primary" bindtap="review" disabled="{{busy || photoBusy || !form.channelConfigured}}">下一步 · 核对申请</button>
+    </block>
+    <block wx:else><view class="hero"><text class="over">提交至微信支付</text><text class="headline">核对本次申请</text><text>提交后，可从「我的 → 收款账户」继续查看原申请。</text></view>
+      <view class="card"><view class="row" wx:for="{{reviewRows}}" wx:key="label"><text>{{item.label}}</text><text>{{item.value}}</text></view></view>
+      <button class="primary" bindtap="submit" disabled="{{busy}}" loading="{{busy}}">确认提交给微信</button>
+    </block>
+    <button class="secondary" bindtap="back" disabled="{{busy || photoBusy}}">{{screen==='review'?'返回修改':'返回'}}</button>
+  </block>
+  <view wx:if="{{qr}}" class="overlay"><view class="qr-card"><text class="title">{{qrTitle}}</text><image src="{{qr}}" mode="aspectFit" class="qr"/><button class="secondary" bindtap="closeCode">关闭二维码</button></view></view>
+</view>

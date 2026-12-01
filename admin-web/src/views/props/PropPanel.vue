@@ -4,9 +4,7 @@ import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
 import { ref, computed, nextTick, onMounted, onUnmounted } from "vue";
 import MetricStrip from "../../components/MetricStrip.vue";
-import { ElMessageBox, ElDialog, ElUpload, ElImage, type UploadUserFile } from "element-plus";
-import "element-plus/es/components/dialog/style/css";
-import "element-plus/es/components/message-box/style/css";
+import { ElMessageBox, ElDialog, ElUpload,  type UploadUserFile } from "element-plus";
 import "element-plus/es/components/upload/style/css";
 import { api, refreshCsrf, isStale, errorText, ApiError } from "../../api/http";
 import { me } from "../../session/state";
@@ -34,7 +32,11 @@ import { useRoute } from "vue-router";
 import type { ReviewPendingCounts } from "../../api/prop-types";
 
 import AssetList from "./AssetList.vue";
+import ReservationTable from "./ReservationTable.vue";
+import PropMaterialImage from "./PropMaterialImage.vue";
+import AssetLabelPicker from "./AssetLabelPicker.vue";
 import AssetQrCard from "./AssetQrCard.vue";
+import AssetImages from "./AssetImages.vue";
 import AssetDetail from "./AssetDetail.vue";
 
 import Fields from "./PropFields.vue";
@@ -96,7 +98,7 @@ const asset = ref<OwnedSku | null>(null),
   reservations = ref<ReservationPage | null>(null),
   availability = ref<Availability | null>(null),
   qr = ref<Qr | null>(null),
-  picture = ref<string | null>(null),
+  picture = ref<ImageLocator | null>(null),
   reason = ref(""),
   startDate = ref(""),
   endDate = ref(""),
@@ -146,11 +148,13 @@ function setStyles(codes: string[]) {
 const exceptionType = ref(""),
   description = ref(""),
   files = ref<UploadUserFile[]>([]);
+// 折叠的历史资料只在管理员展开时读取私有图片。
+const beforeOpen = ref(false);
+const currentOpen = ref(false);
 let detailSequence = 0,
   qrSequence = 0,
   listSequence = 0;
 let poll: ReturnType<typeof setTimeout> | undefined,
-  pictureTimer: ReturnType<typeof setTimeout> | undefined,
   rounds = 0;
 const clear = () => {
   detailSequence++;
@@ -174,9 +178,9 @@ const clear = () => {
   availability.value = null;
   qr.value = null;
   picture.value = null;
+  beforeOpen.value = currentOpen.value = false;
   reason.value = "";
   clearTimeout(poll);
-  clearTimeout(pictureTimer);
 };
 const view = useSessionView(() => {
   clear();
@@ -190,7 +194,6 @@ const view = useSessionView(() => {
 });
 onUnmounted(() => {
   clearTimeout(poll);
-  clearTimeout(pictureTimer);
 });
 function fail(e: unknown) {
   if (isStale(e)) return;
@@ -443,11 +446,7 @@ async function predict() {
   }
 }
 function image(locator: ImageLocator) {
-  picture.value = commands.propImageContentUrl(locator);
-  clearTimeout(pictureTimer);
-  pictureTimer = setTimeout(() => {
-    picture.value = null;
-  }, 120_000);
+  picture.value = locator;
 }
 async function decide(approve: boolean) {
   const target = review.value || exception.value;
@@ -1084,18 +1083,18 @@ onMounted(async () => {
                 {{ names[review.targetSkuStatus || ""] || "—" }}
               </p>
               <h3 id="review-fields">道具资料 · 提交快照</h3>
-              <Fields grid :fields="review.proposed" :options="options" @view="image" />
-              <details v-if="review.before">
+              <Fields grid :can-view-images="!!allow('prop-review', 'sensitive')" :fields="review.proposed" :options="options" @view="image" />
+              <details v-if="review.before" @toggle="beforeOpen = ($event.currentTarget as HTMLDetailsElement).open">
                 <summary>提交前资料</summary>
-                <Fields grid :fields="review.before" :options="options" @view="image" />
+                <Fields v-if="beforeOpen" grid :can-view-images="!!allow('prop-review', 'sensitive')" :fields="review.before" :options="options" @view="image" />
               </details>
-              <details>
+              <details @toggle="currentOpen = ($event.currentTarget as HTMLDetailsElement).open">
                 <summary>当前资料</summary>
                 <p>
                   {{ names[review.currentFillStatus] || review.currentFillStatus }}
                   · 更新于 {{ time(review.currentUpdatedAt) }}
                 </p>
-                <Fields grid :fields="review.current" :options="options" @view="image" />
+                <Fields v-if="currentOpen" grid :can-view-images="!!allow('prop-review', 'sensitive')" :fields="review.current" :options="options" @view="image" />
               </details>
             </template>
             <template v-else-if="review.sourceType === 'sn_adjustment'">
@@ -1183,12 +1182,7 @@ onMounted(async () => {
             </dl>
             <el-button v-if="qr" @click="clearQrPreview">收起原码状态</el-button>
             <el-button v-else @click="loadQr(exception.originalQrId)">查看原码状态</el-button>
-            <div class="evidence">
-              <el-button v-for="(e, i) in exception.evidence" :key="i" @click="image(e.locator)">
-                <img v-if="e.preview" :src="commands.propImageContentUrl(e.locator)" alt="异常证据" />
-                <span v-else>授权查看证据 {{ i + 1 }}</span>
-              </el-button>
-            </div>
+            <AssetImages :images="exception.evidence" :can-view="!!allow('prop-qr', 'sensitive')" @view="image" />
           </template>
         </main>
         <aside class="panel" :id="review ? 'review-handling' : undefined">
@@ -1223,7 +1217,7 @@ onMounted(async () => {
 
           <AssetQrCard
             v-if="qr"
-            :qr="qr"
+            :qr="qr" :renew="loadQr"
             :manage="!!allow('prop-qr', 'manage')"
             @register="openQrForm('register')"
             @issue="openQrForm('issue')"
@@ -1287,81 +1281,15 @@ onMounted(async () => {
         {{ availability.startDate }} 至 {{ availability.endDate }} · 最多可租
         {{ availability.maxRentableQuantity }} 件
       </p>
-      <DeskTable
-        row-key="id"
-        :data="reservations?.items ?? []"
-        :empty-text="rentLoading ? '正在读取租期…' : message ? '租期读取失败' : '暂无已登记占用'">
-        <el-table-column prop="id" label="占用编号" min-width="160" />
-        <el-table-column label="SKU / SN" min-width="150">
-          <template #default="{ row }">{{ row.snCode || row.skuCode }}</template>
-        </el-table-column>
-        <el-table-column label="租期区间" min-width="230">
-          <template #default="{ row }">
-            {{ row.rentalStartDate }} — {{ row.rentalEndDate }} · 占用 {{ row.occupyStartDate }} —
-            {{ row.occupyEndDate }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="quantity" label="数量" width="70" />
-        <el-table-column label="占用状态" width="110">
-          <template #default="{ row }">
-            {{ row.reservationStatus === "cancelled" ? "已取消" : label(row.reservationStatus) }}
-          </template>
-        </el-table-column>
-        <el-table-column label="来源订单" min-width="165">
-          <template #default="{ row }">
-            {{
-              [row.rentalOrderId, names[row.sourceType] || row.sourceType, row.sourceId]
-                .filter(Boolean)
-                .join(" · ") || "—"
-            }}
-          </template>
-        </el-table-column>
-      </DeskTable>
-      <DeskPager
-        :page="reservationPage"
-        :total="reservations?.total || 0"
-        :busy="rentLoading"
-        @turn="(step) => changeDetailPage('reservation', step)" />
+      <ReservationTable
+        :reservations="reservations" :page="reservationPage" :loading="rentLoading" :error="message"
+        @turn="changeDetailPage('reservation', $event)" />
     </section>
-    <ElDialog
+    <AssetLabelPicker
       v-if="qrDialog === 'pick-register' || qrDialog === 'pick-issue'"
-      :model-value="true"
-      title="选择实物标签"
-      class="asset-dialog"
-      width="min(600px, 94vw)"
-      align-center
-      append-to-body
-      @close="closeQrDialog">
-      <DeskTable row-key="id" :data="sn?.items ?? []" empty-text="暂无实物记录">
-        <el-table-column prop="snCode" label="SN 编号" min-width="180" />
-        <el-table-column label="实物状态" width="92">
-          <template #default="{ row }">{{ names[row.instanceStatus] }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="82">
-          <template #default="{ row }">
-            <el-button
-              size="small"
-              :disabled="
-                qrDialog === 'pick-register' ? !row.currentQrId : !!row.currentQrId || !row.latestQrId
-              "
-              @click="
-                selectAssetQr(
-                  row.currentQrId || row.latestQrId,
-                  qrDialog === 'pick-register' ? 'register' : 'issue'
-                )
-              ">
-              选择
-            </el-button>
-          </template>
-        </el-table-column>
-      </DeskTable>
-      <DeskPager
-        v-if="sn"
-        :page="snPage"
-        :total="sn.total"
-        :busy="busy"
-        @turn="(step) => changeDetailPage('sn', step)" />
-    </ElDialog>
+      :action="qrDialog === 'pick-register' ? 'register' : 'issue'"
+      :sn="sn" :sn-page="snPage" :busy="busy"
+      @close="closeQrDialog" @select="selectAssetQr" @turn="changeDetailPage('sn', $event)" />
     <ElDialog
       v-if="asset && qrDialog === 'label'"
       :model-value="true"
@@ -1373,7 +1301,7 @@ onMounted(async () => {
       @close="closeQrDialog">
       <AssetQrCard
         v-if="qr"
-        :qr="qr"
+        :qr="qr" :renew="loadQr"
         :manage="!!allow('prop-qr', 'manage')"
         @register="openQrForm('register')"
         @issue="openQrForm('issue')"
@@ -1388,9 +1316,7 @@ onMounted(async () => {
       align-center
       append-to-body
       @close="picture = null">
-      <ElImage v-if="picture" :src="picture" class="asset-original" fit="contain" alt="授权原图">
-        <template #error>图片加载失败，请关闭后重新查看</template>
-      </ElImage>
+      <PropMaterialImage v-if="picture" :locator="picture" class="asset-original" alt="授权原图" />
     </ElDialog>
     <ElDialog
       v-if="qrDialog === 'register' || qrDialog === 'issue'"
@@ -1675,16 +1601,6 @@ label select {
 textarea {
   min-height: 110px;
   resize: vertical;
-}
-.evidence {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.evidence img {
-  width: 120px;
-  height: 100px;
-  object-fit: cover;
 }
 .full-image {
   max-width: 100%;

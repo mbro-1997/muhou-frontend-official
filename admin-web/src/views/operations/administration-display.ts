@@ -1,3 +1,21 @@
+export type Dashboard = {
+  asOf: string;
+  pending: string;
+  waitingUser: string;
+  waitingFactory: string;
+  dueToday: string;
+  caseGroups: { caseType: string; count: string }[];
+  channelAlerts: { reasonCode: string; count: string }[];
+  attentionItems: {
+    caseId: string;
+    title: string;
+    sourceModule: string;
+    sourceId: string | null;
+    caseStatus: string;
+    sourceStatus: string | null;
+    deadlineAt: string | null;
+  }[];
+};
 export type Row = Record<string, any>;
 export const pages: Record<string, { title: string; endpoint: string; filters: string[] }> = {
   dashboard: { title: "运营总览", endpoint: "dashboard", filters: [] },

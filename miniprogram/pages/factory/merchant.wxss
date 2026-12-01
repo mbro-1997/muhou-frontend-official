@@ -1,2 +1,21 @@
-@import "../../styles/trading.wxss";
-@import "../../styles/surfaces.wxss";
+page{background:#f3f5f1;color:#20382d}
+.merchant{padding:24rpx 28rpx calc(48rpx + env(safe-area-inset-bottom));line-height:1.55;font-size:30rpx}
+.hero,.card,.sheet,.qr-card{border-radius:26rpx;padding:32rpx;margin-bottom:24rpx}
+.hero{background:#234334;color:#fff;padding:38rpx 32rpx}
+.over,.headline,.title,.sub,.line{display:block}
+.over,.sub,.steps{font-size:26rpx}.over{color:#d4e7d7}.headline{font-size:46rpx;font-weight:700;margin:16rpx 0 8rpx}
+.card,.sheet,.qr-card{background:white;border:1px solid #dce5dc}
+.title{font-weight:700;font-size:34rpx;margin-bottom:16rpx}.sub{color:#52665b;margin:12rpx 0}
+.row,.select,.topline{display:flex;align-items:center;justify-content:space-between;gap:22rpx}
+.row,.select{padding:18rpx 0;border-bottom:1px solid #edf0eb}.row:last-child{border-bottom:0}
+.row text:first-child{color:#56675c;flex-shrink:0}.row text:last-child,.select text{text-align:right;min-width:0;overflow-wrap:anywhere}
+button{font-size:29rpx;line-height:1.5;border-radius:16rpx;min-height:80rpx;padding:18rpx 24rpx}button::after{border:0}
+.primary{background:#214532;color:white;font-weight:700;margin:22rpx 0 12rpx}
+.secondary,.upload{background:#edf3ee;color:#264f36;margin:12rpx 0}
+button[disabled]{opacity:.55}.steps{display:flex;gap:18rpx;align-items:center;margin:12rpx 0 24rpx;color:#617267}.current{font-weight:700;color:#254a34}
+label{display:block;margin-top:18rpx}.check{font-size:27rpx}.check checkbox,.check radio{transform:scale(.84);transform-origin:left center}
+.field{background:#f6f8f5;border:1px solid #d5ded5;margin:8rpx 0 16rpx;padding:16rpx 18rpx;border-radius:12rpx;box-sizing:border-box;min-height:84rpx;width:100%;line-height:1.6}
+.pair{display:flex;gap:12rpx}.pair button{flex:1}.select,.option,.link{background:transparent;border-radius:0}.select{width:100%;text-align:left;padding-left:0;padding-right:0}
+.options{height:65vh}.option{width:100%;text-align:left;border-bottom:1px solid #edf0eb}.link{color:#315e44;margin:0;padding:8rpx;min-height:64rpx}
+.notice{display:block;background:#fff6d7;padding:20rpx 24rpx;border-radius:16rpx;margin:12rpx 0 20rpx}.issue{padding:14rpx 0}.overlay{position:fixed;inset:0;background:rgba(0,0,0,.47);display:flex;align-items:center;justify-content:center;z-index:12}
+.qr-card{width:76%;text-align:center}.qr{width:440rpx;height:440rpx}

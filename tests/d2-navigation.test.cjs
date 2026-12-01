@@ -20,7 +20,7 @@ test('warehouse uses server asset/status/auditing filters; stale page replies ne
 });
 test('warehouse query/page/scroll restores per factory and clears on logout',async()=>{
  const f=fixture();const w=f.page('checklist/index');await w.onShow();w.setData({keyword:'灯',assetType:'B_CONSUMABLE',page:4,tab:'online'});w.onPageScroll({scrollTop:420});w.onHide();const restored=f.page('checklist/index');await restored.onShow();assert.equal(restored.data.page,4);assert.equal(restored.data.keyword,'灯');assert.equal(f.scroll.at(-1),420);
- f.load('session/storage.js').clear();f.storage.set('mj.session','B');const fresh=f.page('checklist/index');await fresh.onShow();assert.equal(fresh.data.keyword,'');assert.equal(fresh.data.page,1);
+ f.load('session/storage.js').clear();f.load('session/storage.js').replace('B');const fresh=f.page('checklist/index');await fresh.onShow();assert.equal(fresh.data.keyword,'');assert.equal(fresh.data.page,1);
 });
 test('warehouse pending-label switch keeps search and status through paging, then clears on cancel, B or reset', async () => {
   const f = fixture();

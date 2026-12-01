@@ -99,10 +99,10 @@ test("同页和跨页重复主键均去除，列表保持服务端顺序", () =>
   assert.deepEqual(unique([{id:"b"},{id:"a"},{id:"b"},{id:"c"}],[{id:"a"}]),[{id:"b"},{id:"c"}]);
 });
 
-test("两份契约的预编译匹配保持静态优先、方法、查询串和段边界", () => {
+test("共享契约的预编译匹配保持静态优先、方法、查询串和段边界", () => {
   const build=require("../miniprogram/services/contract-route");
-  for(const name of ["response-contract-data","factory-contract-data"]){
-    const {paths}=require("../miniprogram/services/"+name),match=build(paths);
+  {
+    const {paths}=require("../miniprogram/services/response-contract-data"),match=build(paths);
     const ordered=Object.keys(paths).sort((a,b)=>Number(a.includes("{"))-Number(b.includes("{")));
     for(const path of ordered){
       const url=path.replace(/\{[^}]+\}/g,"record");

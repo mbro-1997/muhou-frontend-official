@@ -1,3 +1,6 @@
+:root {
+  --desk-border: #e4e7eb;
+}
 .desk {
   min-width: 0;
   font-size: 12px;
@@ -22,7 +25,7 @@
 }
 .desk-panel {
   background: white;
-  border: 1px solid #e0e4e8;
+  border: 1px solid var(--desk-border);
   border-radius: 7px;
   min-width: 0;
   overflow: hidden;
@@ -36,7 +39,7 @@
   justify-content: space-between;
   min-height: 44px;
   padding: 0 13px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--desk-border);
   font-size: 12px;
 }
 .desk-panel-head small {
@@ -53,7 +56,7 @@
   min-height: 74px;
   padding: 12px 13px;
   background: #fff;
-  border: 1px solid #e1e4e8;
+  border: 1px solid var(--desk-border);
   border-radius: 7px;
 }
 .metric-strip dt {
@@ -74,7 +77,7 @@
   gap: 7px;
   padding: 9px 12px;
   background: #fafbfc;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--desk-border);
 }
 .desk-filters select,
 .desk-filters input,
@@ -269,7 +272,7 @@
   margin: 0;
   padding: 0 13px;
   border: 0;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--desk-border);
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -282,7 +285,7 @@
   gap: 7px;
   margin: 0;
   padding: 9px 12px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--desk-border);
   background: #fafbfc;
 }
 .app-main .desk-panel .panel {
@@ -358,7 +361,7 @@
 .app-main .record-panel,
 .app-main .business-view > form {
   background: white;
-  border: 1px solid #e0e4e8;
+  border: 1px solid var(--desk-border);
   border-radius: 7px;
   padding: 15px;
   margin: 0 0 12px;
@@ -369,9 +372,11 @@
   border: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
   gap: 14px;
   margin: 12px 0;
+  max-width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: start;
 }
 .app-main .business-view fieldset label {
   display: grid;
@@ -406,7 +411,7 @@
 .app-main .trade-admin .panel form,
 .app-main .factory-panel .review {
   background: #fafbfc;
-  border: 1px solid #e0e4e8;
+  border: 1px solid var(--desk-border);
   border-radius: 6px;
   padding: 12px;
   margin-top: 12px;
@@ -438,7 +443,7 @@
 .app-main .prop-admin:not(.review-workspace) > .panel > .panel-head {
   margin: 0;
   padding: 12px 13px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--desk-border);
 }
 .app-main .prop-admin:not(.review-workspace) > .panel > .filters {
   margin: 0;
@@ -469,7 +474,7 @@
   gap: 10px 16px;
   padding: 12px 14px;
   margin: 0;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--desk-border);
   background: #fafbfc;
 }
 .app-main .desk-query .el-form-item {
@@ -545,7 +550,7 @@
 }
 .desk-dialog .el-dialog__header {
   padding: 16px 50px 14px 20px;
-  border-bottom: 1px solid #e4e7eb;
+  border-bottom: 1px solid var(--desk-border);
 }
 .desk-dialog .el-dialog__body {
   min-height: 0;
@@ -554,7 +559,7 @@
 }
 .desk-dialog .el-dialog__footer {
   padding: 12px 20px;
-  border-top: 1px solid #e4e7eb;
+  border-top: 1px solid var(--desk-border);
 }
 .desk-evidence-image {
   display: block;
@@ -579,17 +584,12 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--desk-border);
   margin-top: 16px;
   padding-top: 12px;
 }
 .desk-form-actions .el-button + .el-button {
   margin-left: 0;
-}
-.app-main .business-view fieldset {
-  max-width: 100%;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  align-items: start;
 }
 .app-main .business-view fieldset label:has(textarea) {
   grid-column: 1/-1;

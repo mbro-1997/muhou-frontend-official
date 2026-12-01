@@ -1,13 +1,12 @@
 <script setup lang="ts">
+import DeskTable from "../../components/DeskTable.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskQueueMetrics from "../../components/DeskQueueMetrics.vue";
 import DeskPager from "../../components/DeskPager.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import "element-plus/es/components/tag/style/css";
-import "element-plus/es/components/checkbox/style/css";
 import DeskPanel from "../../components/DeskPanel.vue";
 import { displayTime } from "../verification/display-time";
-import "element-plus/es/components/dialog/style/css";
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { ElMessageBox, ElTag, ElCheckbox, ElDialog } from "element-plus";
 import { api, refreshCsrf, isStale, errorText } from "../../api/http";
@@ -594,8 +593,7 @@ function resetFilters() {
             :value-on-clear="() => ''" />
         </el-form-item>
       </DeskFilters>
-      <el-table
-        show-overflow-tooltip
+      <DeskTable
         :data="rows"
         v-loading="busy"
         :empty-text="message ? '记录暂无法显示' : '暂无符合条件的记录'">
@@ -674,7 +672,7 @@ function resetFilters() {
             <span v-else>—</span>
           </template>
         </el-table-column>
-      </el-table>
+      </DeskTable>
       <DeskPager
         :page="page"
         :total="total"

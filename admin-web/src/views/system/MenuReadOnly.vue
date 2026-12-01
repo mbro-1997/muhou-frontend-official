@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DeskTable from "../../components/DeskTable.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import { ref, onMounted, computed, watch } from "vue";
 import { useSessionView } from "../../session/view";
@@ -116,8 +117,7 @@ function resetFilters() {
         <el-input v-model="menuSearch" placeholder="菜单名称 / 权限标识" aria-label="筛选菜单" clearable />
       </el-form-item>
     </DeskFilters>
-    <el-table
-      show-overflow-tooltip
+    <DeskTable
       scrollbar-always-on
       v-loading="busy"
       :data="filtered"
@@ -160,7 +160,7 @@ function resetFilters() {
           </el-button>
         </template>
       </el-table-column>
-    </el-table>
+    </DeskTable>
     <div class="panel-note">隐藏仅影响导航显示；停用会影响权限。保存前请核对节点及授权范围。</div>
   </section>
   <MenuEditor

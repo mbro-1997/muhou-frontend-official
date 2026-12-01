@@ -6,7 +6,7 @@ import {
   canReadIdentity,
   StaleSessionError,
 } from "../session/boundary";
-import Ajv2020 from "ajv/dist/2020.js";
+import type Ajv2020 from "ajv/dist/2020.js";
 import contract from "./contract.json";
 import d2contract from "./d2a.contract.json";
 import bcontract from "./d2b.contract.json";
@@ -16,56 +16,80 @@ import operationsContract from "./d7.contract.json";
 import customContract from "./d6.contract.json";
 import disputeContract from "./d5.contract.json";
 import fulfillmentContract from "./d4.contract.json";
-const ajv = new Ajv2020({ strict: false });
-ajv.addFormat("date-time", {
-  type: "string",
-  validate: (s: string) =>
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(
-      s,
-    ),
-});
-ajv.addFormat("uri", {
-  type: "string",
-  validate: (s: string) => /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\s]+$/.test(s),
-});
-ajv.addFormat("date", {type:"string",validate:(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s});
-const validators = new Map<string, Map<string, ReturnType<typeof ajv.compile>>>();
-for (const source of [contract, d2contract, bcontract, ccontract, tradingContract, fulfillmentContract, disputeContract, customContract, operationsContract]) {
-  for (const [path, operations] of Object.entries(source.paths)) {
-    for (const [method, op] of Object.entries(operations)) {
-      const statuses = new Map<string, ReturnType<typeof ajv.compile>>();
-      validators.set(`${method.toUpperCase()} ${path}`, statuses);
-      for (const [status, response] of Object.entries(
-        (
-          op as {
-            responses: Record<
-              string,
-              { content: { "application/json": { schema: object } } }
-            >;
-          }
-        ).responses,
-      )) {
-        if (!response.content?.["application/json"]) continue;
-        statuses.set(
-          status,
-          ajv.compile({
-            ...response.content["application/json"].schema,
-            components: source.components,
-          }),
-        );
+async function createValidator() {
+  const { default: Ajv } = await import("ajv/dist/2020.js");
+  const ajv = new Ajv({ strict: false });
+  ajv.addFormat("date-time", {
+    type: "string",
+    validate: (s: string) =>
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(
+        s,
+      ),
+  });
+  ajv.addFormat("uri", {
+    type: "string",
+    validate: (s: string) => /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\s]+$/.test(s),
+  });
+  ajv.addFormat("date", {
+    type: "string",
+    validate: (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+      Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s,
+  });
+  return ajv;
+}
+let engine: Promise<Ajv2020> | undefined;
+function getEngine() {
+  return engine ??= createValidator().catch(error => {
+    engine = undefined;
+    throw error;
+  });
+}
+type Loader = () => Promise<typeof import("./contract.json?responses")>;
+const sources: [{ paths: Record<string, object> }, Loader][] = [
+  [contract, () => import("./contract.json?responses")],
+  [d2contract, () => import("./d2a.contract.json?responses")],
+  [bcontract, () => import("./d2b.contract.json?responses")],
+  [ccontract, () => import("./d2c.contract.json?responses")],
+  [tradingContract, () => import("./d3b.contract.json?responses")],
+  [fulfillmentContract, () => import("./d4.contract.json?responses")],
+  [disputeContract, () => import("./d5.contract.json?responses")],
+  [customContract, () => import("./d6.contract.json?responses")],
+  [operationsContract, () => import("./d7.contract.json?responses")],
+];
+const operations = new Map<string, Loader>();
+const patterns = new Map<string, RegExp>();
+for (const [index, load] of sources) {
+  for (const [path, methods] of Object.entries(index.paths)) {
+    if (path.includes("{") && !patterns.has(path)) {
+      patterns.set(path, new RegExp("^" + path.replace(/\{[^}]+\}/g, "[^/]+") + "$"));
+    }
+    for (const method of Object.keys(methods)) operations.set(method.toUpperCase() + " " + path, load);
+  }
+}
+const compiled = new Map<string, ReturnType<Ajv2020["compile"]>>();
+async function validResponse(path: string, method: string, status: number, data: unknown) {
+  let template = path.split("?")[0];
+  if (!operations.has(method + " " + template)) {
+    for (const [candidate, pattern] of patterns) {
+      if (pattern.test(template)) {
+        template = candidate;
+        break;
       }
     }
   }
-}
-function contractPath(path: string) {
-  const clean = path.split("?")[0]!;
-  return (
-    Object.keys({ ...contract.paths, ...d2contract.paths, ...bcontract.paths, ...ccontract.paths, ...tradingContract.paths, ...fulfillmentContract.paths, ...disputeContract.paths, ...customContract.paths, ...operationsContract.paths })
-      .sort((a, b) => Number(a.includes("{")) - Number(b.includes("{")))
-      .find((p) =>
-        new RegExp("^" + p.replace(/\{[^}]+\}/g, "[^/]+") + "$").test(clean),
-      ) || clean
-  );
+  const key = method + " " + template;
+  const load = operations.get(key);
+  if (!load) return false;
+  const cacheKey = key + " " + status;
+  let validate = compiled.get(cacheKey);
+  if (!validate) {
+    const [{ default: source }, ajv] = await Promise.all([load(), getEngine()]);
+    const schema = source.paths[template][method.toLowerCase()].responses[status]?.content?.["application/json"]?.schema;
+    if (!schema) return false;
+    validate = compiled.get(cacheKey) ?? ajv.compile({ ...schema, components: source.components });
+    compiled.set(cacheKey, validate);
+  }
+  return validate(data) === true;
 }
 export class ApiError extends Error {
   constructor(
@@ -182,7 +206,9 @@ export function requestErrorText(error: unknown, fallback = "操作未能完成�
   return error.traceId ? text + " 追踪号：" + error.traceId : text;
 }
 let csrfToken = "";
+let csrfRequest: Promise<void> | undefined;
 onSessionChange(() => {
+  csrfRequest = undefined;
   csrfToken = "";
 });
 export async function api<T>(
@@ -191,6 +217,7 @@ export async function api<T>(
   body?: unknown,
   interactive = false,
   requestKey?: string,
+  signal?: AbortSignal,
 ): Promise<T> {
   const owner = capture();
   if (!path.startsWith("/api/admin/auth/") && !canReadIdentity())
@@ -199,7 +226,8 @@ export async function api<T>(
   if (requestKey) headers["Idempotency-Key"] = requestKey;
   const multipart=typeof FormData!=="undefined" && body instanceof FormData;
   if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
-  if (method === "POST") headers["X-CSRF-Token"] = csrfToken;
+  method = method.toUpperCase();
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) headers["X-CSRF-Token"] = csrfToken;
   if (interactive && method === "GET")
     headers["X-Session-Activity"] = "interactive";
   let response: Response;
@@ -210,7 +238,7 @@ export async function api<T>(
       credentials: "same-origin",
       cache: "no-store",
       body: body === undefined ? undefined : multipart ? body as FormData : JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
     });
   } catch {
     assertCurrent(owner);
@@ -226,15 +254,22 @@ export async function api<T>(
   }
   assertCurrent(owner);
   // 发券专项保留九种领域组合，网关仍采用 D1 的会话、CSRF 与限流协议。
-  if (contractPath(path)==="/api/admin/coupon-distributions/issue" && !response.ok &&
-      ["CSRF_INVALID","TOO_MANY_REQUESTS","ACCOUNT_ACTION_RESTRICTED","CLIENT_TYPE_MISMATCH","SESSION_STORE_UNAVAILABLE","DATABASE_UNAVAILABLE","REQUEST_INVALID"].includes(data?.reasonCode||"") &&
-      validators.get("POST /api/admin/auth/login")?.get(String(response.status))?.(data))
-    throw new ApiError(data.reasonCode!,data.traceId,owner,response.status>=500?"unknown":"business-rejection");
-  if (
-    !validators.get(`${method} ${contractPath(path)}`)?.get(String(response.status))?.(
-      data,
-    )
-  )
+  const gatewayError = path.split("?")[0] === "/api/admin/coupon-distributions/issue" && !response.ok &&
+    ["CSRF_INVALID","TOO_MANY_REQUESTS","ACCOUNT_ACTION_RESTRICTED","CLIENT_TYPE_MISMATCH","SESSION_STORE_UNAVAILABLE","DATABASE_UNAVAILABLE","REQUEST_INVALID"].includes(data?.reasonCode || "");
+  let valid: boolean;
+  try {
+    if (gatewayError && await validResponse("/api/admin/auth/login", "POST", response.status, data)) {
+      assertCurrent(owner);
+      throw new ApiError(data.reasonCode!, data.traceId, owner, response.status >= 500 ? "unknown" : "business-rejection");
+    }
+    valid = await validResponse(path, method, response.status, data);
+  } catch (e) {
+    assertCurrent(owner);
+    if (e instanceof ApiError) throw e;
+    throw new ApiError("UNKNOWN_RESPONSE", "", owner);
+  }
+  assertCurrent(owner);
+  if (!valid)
     throw new ApiError("UNKNOWN_RESPONSE", "", owner);
   if (!response.ok || data.code !== "OK")
     throw new ApiError(
@@ -251,11 +286,19 @@ export async function api<T>(
     );
   return data.data;
 }
-export async function refreshCsrf() {
+export function refreshCsrf() {
+  if (csrfRequest) return csrfRequest;
   const owner = capture();
-  const result = await api<{ csrfToken: string }>("/api/admin/auth/csrf");
-  assertCurrent(owner);
-  csrfToken = result.csrfToken;
+  const request = api<{ csrfToken: string }>("/api/admin/auth/csrf")
+    .then(({ csrfToken: token }) => {
+      assertCurrent(owner);
+      csrfToken = token;
+    })
+    .finally(() => {
+      if (csrfRequest === request) csrfRequest = undefined;
+    });
+  csrfRequest = request;
+  return request;
 }
 export function isStale(error: unknown) {
   return (

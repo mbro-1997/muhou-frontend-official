@@ -8,17 +8,7 @@ session.subscribe(() => {
   draft = null;
 });
 function request(path, method = "GET", data, key) {
-  return http
-    .request(
-      root + path,
-      method,
-      false,
-      data,
-      key ? { "Idempotency-Key": key } : {},
-    )
-    .then((data) =>
-      require("./factory-contract").assertResponse(root + path, method, data),
-    );
+  return http.request(root + path, method, false, data, key ? { "Idempotency-Key": key } : {});
 }
 function existing(f) {
   const x = { ...f };

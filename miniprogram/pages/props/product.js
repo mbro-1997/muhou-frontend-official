@@ -178,36 +178,11 @@ require("../../session/page")({
       ["loadedImages[" + index + "]"]: true,
     });
   },
-  async preview(event) {
-    if (!this.data.details) return;
-    const owner = session.capture(),
-      round = this.loadRound,
-      index = Number(event.currentTarget.dataset.index) || 0;
-    try {
-      // 原生大图左右滑动需要完整URL集合，此时才为过期地址合并续取。
-      const urls = await Promise.all(
-        this.data.details.images.map((image) =>
-          image
-            ? store.images.ensure(image, this.data.id, () =>
-                store.detail(this.data.id, this.dates(), true),
-              )
-            : null,
-        ),
-      );
-      if (!session.isCurrent(owner) || round !== this.loadRound) return;
-      const current = urls[index];
-      if (current)
-        wx.previewImage({
-          urls: urls.filter(Boolean).map((image) => store.images.publicPropContentUrl(this.data.id, image)),
-          current: store.images.publicPropContentUrl(this.data.id, current),
-        });
-    } catch (error) {
-      if (session.isCurrent(owner) && round === this.loadRound) {
-        if (store.denied(error))
-          this.setData({ item: null, details: null, verified: false });
-        this.setData({ message: error.message });
-      }
-    }
+  preview(event) {
+    const images = this.data.details?.images || [];
+    const index = event.currentTarget.dataset.index ?? this.data.currentImage;
+    const current = images[index]?.url;
+    if (current) wx.previewImage({ current, urls: images.map(image => image?.url).filter(Boolean) });
   },
   inaccessible(event) {
     this.setData({

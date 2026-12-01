@@ -60,4 +60,4 @@ require('../../session/page')({
       url: '/pages/payment/index?id=' + e.currentTarget.dataset.id,
     });
   },
-});
+}, "pages/coupons/records");

@@ -1,1 +1,1 @@
-require("../../session/page")({...require("../../navigation/warehouse"),data:{...require("../../navigation/warehouse").data}});
+require("../../session/page")({...require("../../navigation/warehouse"),data:{...require("../../navigation/warehouse").data}}, "pages/props/manage");

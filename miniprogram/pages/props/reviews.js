@@ -63,4 +63,4 @@ require("../../session/page")({
       this.load();
     }
   },
-});
+}, "pages/props/reviews");

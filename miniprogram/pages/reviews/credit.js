@@ -1,4 +1,4 @@
-Page({
+require("../../session/page")({
   data: {
     section: "center",
     events: [

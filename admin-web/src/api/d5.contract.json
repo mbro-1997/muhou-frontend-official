@@ -2674,10 +2674,14 @@
           "url": {
             "type": "string",
             "format": "uri",
-            "maxLength": 4096
+            "maxLength": 4096,
+            "pattern": "^https://"
           },
-          "expiresAt": {
-            "$ref": "#/components/schemas/Time"
+          "thumbnailUrl": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 4096,
+            "pattern": "^https://"
           },
           "cacheKey": {
             "type": "string",
@@ -2688,9 +2692,10 @@
         },
         "required": [
           "url",
-          "expiresAt",
+          "thumbnailUrl",
           "cacheKey"
-        ]
+        ],
+        "description": "已发布道具的不可变展示副本；缩略图与大图可通过 HTTPS 匿名访问，换图后地址变更。"
       },
       "Receiver": {
         "type": "object",

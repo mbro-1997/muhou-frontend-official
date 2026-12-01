@@ -1,3 +1,8 @@
+const patterns = new Map();
+function patternMatches(pattern, value) {
+  if (!patterns.has(pattern)) patterns.set(pattern, new RegExp(pattern));
+  return patterns.get(pattern).test(value);
+}
 function valid(schema, value, schemas) {
   if (typeof schema === "boolean") return schema;
   if (schema.$ref)
@@ -42,11 +47,11 @@ function valid(schema, value, schemas) {
   if (typeof value === "string") {
     if (schema.format === "date-time" && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) || Number.isNaN(Date.parse(value)))) return false;
     if (schema.format === "uri" && !/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\s]+$/.test(value)) return false;
-    const length = Array.from(value).length;
+    const length = schema.minLength !== undefined || schema.maxLength !== undefined ? Array.from(value).length : 0;
     if (
       (schema.minLength !== undefined && length < schema.minLength) ||
       (schema.maxLength !== undefined && length > schema.maxLength) ||
-      (schema.pattern && !new RegExp(schema.pattern).test(value))
+      (schema.pattern && !patternMatches(schema.pattern, value))
     )
       return false;
   }

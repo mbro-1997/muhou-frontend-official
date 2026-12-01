@@ -15,17 +15,16 @@ function changed(value, message = "") {
   getApp().globalData.context = null;
   listeners.forEach((listener) => listener(message));
 }
-function capture() {
+function syncFromStorage() {
   const value = wx.getStorageSync(key) || "";
   // 兼容开发工具隔离夹具替换凭据；正式写入口仍须使用replace/clear。
   if (value !== credential) changed(value);
+}
+function capture() {
   return { token: credential, generation };
 }
 function isCurrent(owner) {
-  const current = capture();
-  return (
-    owner.generation === current.generation && owner.token === current.token
-  );
+  return owner.generation === generation && owner.token === credential;
 }
 function assertCurrent(owner) {
   if (!isCurrent(owner)) throw new StaleSessionError();
@@ -41,7 +40,8 @@ function replace(value) {
   changed(value || "");
 }
 module.exports = {
-  token: () => capture().token,
+  token: () => credential,
+  syncFromStorage,
   capture,
   isCurrent,
   assertCurrent,

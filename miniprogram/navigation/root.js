@@ -1,3 +1,4 @@
+const readOrderWindow = require("../services/read-order-window");
 const account = require("../services/account"),
   session = require("../session/storage"),
   factory = require("../services/factory"),
@@ -14,9 +15,9 @@ module.exports = function (index, renter) {
     ...(index === 2 ? warehouse : {}),
     data: {
       ...inlineLogin.data,
+      ...(index === 2 ? warehouse.data : {}),
       ...renter.data,
       catalogTabRoot: true,
-      ...(index === 2 ? warehouse.data : {}),
       rootIndex: index,
       rootReady: false,
       factoryRoot: false,
@@ -50,15 +51,16 @@ module.exports = function (index, renter) {
       }
     },
     onReachBottom(...args) {
-      if (this.data.rootReady && !this.data.rootLoading && !this.data.factoryRoot)
-        return renter.onReachBottom?.apply(this, args);
+      if (!this.data.rootReady || this.data.rootLoading) return;
+      if (!this.data.factoryRoot) return renter.onReachBottom?.apply(this, args);
+      if (index === 0) return this.factoryOrdersMore();
     },
     onHide() {
       this.rootRound = (this.rootRound || 0) + 1;
       this.setData({ tradeBusy: false });
       renter.onHide?.call(this);
     },
-    async resolveRoot() {
+    async resolveRoot(attempt = 0) {
       const round = (this.rootRound = (this.rootRound || 0) + 1),
         owner = session.capture();
       // Keep the mounted page during same-session revalidation; session/page clears it on identity loss.
@@ -77,7 +79,12 @@ module.exports = function (index, renter) {
           return;
         }
         const isFactory = !!c && c.roleCode === "supplier";
-        this.getTabBar().setData({
+        if (index === 2 && this.activeListRole !== isFactory) {
+          if (this.activeListRole !== undefined) this.setData(isFactory ? warehouse.data : renter.data);
+          else if (isFactory && this.data.page === 0) this.setData({ page: warehouse.data.page });
+          this.activeListRole = isFactory;
+        }
+        this.getTabBar?.()?.setData({
           selected: index,
           items: routes.items(c),
           hidden: !!this.data.schemeProp,
@@ -122,7 +129,9 @@ module.exports = function (index, renter) {
           session.token() === owner.token &&
           owner.token
         )
-          return this.resolveRoot();
+          return Number.isInteger(attempt) && attempt >= 2
+            ? this.rootRecoveryFailed()
+            : this.resolveRoot((Number.isInteger(attempt) ? attempt : 0) + 1);
         if (session.isCurrent(owner) && round === this.rootRound) {
           this._navigationInstance = null;
           this.setData({ rootMessage: e.message, rootReady: false });
@@ -131,6 +140,9 @@ module.exports = function (index, renter) {
         if (session.isCurrent(owner) && round === this.rootRound)
           this.setData({ rootLoading: false });
       }
+    },
+    rootRecoveryFailed() {
+      this.setData({ rootReady: false, rootLoading: false, rootMessage: "身份状态已变化，请重试。" });
     },
     async factoryOrdersLoad(e, append=false) {
       if(this.data.tradeBusy)return;
@@ -145,22 +157,10 @@ module.exports = function (index, renter) {
         const lastPage = append ? this.data.tradePage + 1 : Math.max(1, this.data.tradePage);
         const overview = append ? this.data.tradeOverview : await api.get("/api/me/factory-orders/overview");
         if (!current()) return;
-        const rows = append ? this.data.tradeOrders.slice() : [], seen = new Set(rows.map(item => item.id));
-        let total = "0", loadedPage = 0, exhausted = false;
-        for (let page = append ? lastPage : 1; page <= lastPage; page++) {
-          const result = await api.get("/api/me/factory-orders?view=factory_pending&page=" + page);
-          if (!current()) return;
-          const before = rows.length;
-          for (const item of result.items) {
-            if (seen.has(item.id)) continue;
-            rows.push(api.order(item));
-            seen.add(item.id);
-          }
-          total = result.total;
-          loadedPage = page;
-          exhausted = rows.length === before || rows.length >= Number(total);
-          if (exhausted) break;
-        }
+        const result = await readOrderWindow("/api/me/factory-orders?view=factory_pending", lastPage,
+          append ? this.data.tradeOrders : null, current);
+        if (!result || !current()) return;
+        const { items: rows, page: loadedPage, total, exhausted } = result;
         let deadline = 0;
         for (const row of rows) {
           for (const raw of [row.nextDeadlineAt, row.orderStatus === 'pending_accept' && row.acceptDeadlineAt]) {
@@ -217,6 +217,7 @@ module.exports = function (index, renter) {
       if (!session.token()) wx.switchTab({ url: routes.tabs[0] });
     },
     onSessionReset() {
+      this.activeListRole = undefined;
       if (renter.onSessionReset) renter.onSessionReset.call(this);
       this.rootRound = (this.rootRound || 0) + 1;
       const bar = this.getTabBar && this.getTabBar();
@@ -236,5 +237,5 @@ module.exports = function (index, renter) {
           );
         };
     }
-  require("../session/page")(opts);
+  require("../session/page")(opts, routes.tabs[index].slice(1));
 };

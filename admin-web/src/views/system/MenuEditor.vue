@@ -5,7 +5,7 @@ import { useSessionView } from "../../session/view";
 import { pageRegistry } from "../../router/registry";
 import { ElTreeSelect } from "element-plus";
 import "element-plus/es/components/tree-select/style/css";
-import type { Menu } from "../../session/state";
+import { invalidateIdentityCache, type Menu } from "../../session/state";
 const props = defineProps<{ id: string; nodes: Menu[] }>(),
   emit = defineEmits<{ saved: []; close: [] }>();
 const defaults = {
@@ -97,6 +97,7 @@ async function save() {
     await api(p.url, "POST", p.body, true, p.key);
     if (view.current(owner)) {
       pending.value = null;
+      invalidateIdentityCache();
       emit("saved");
     }
   } catch (e) {

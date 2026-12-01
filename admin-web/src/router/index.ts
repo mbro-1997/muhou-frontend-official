@@ -3,7 +3,7 @@ import { isStale } from "../api/http";
 import { createRouter, createWebHistory } from "vue-router";
 import { pageRegistry } from "./registry";
 import { navigationGroups } from "../layouts/navigation";
-import { menus, me, loadIdentity, explain } from "../session/state";
+import { menus, me, identityIsFresh, loadIdentity, explain } from "../session/state";
 export const safeReturn = (path: unknown) =>
   typeof path === "string" &&
   (["/", ...pageRegistry.map((page) => page.routePath)] as string[]).includes(
@@ -36,7 +36,7 @@ router.beforeEach(async (to, from) => {
   if (to.path === "/login") return true;
   const owner = capture();
   try {
-    await loadIdentity(document.visibilityState === "visible");
+    if (!identityIsFresh()) await loadIdentity(document.visibilityState === "visible");
   } catch (e) {
     if (!isCurrent(owner) || isStale(e)) return false;
     const err = explain(e);
@@ -48,7 +48,8 @@ router.beforeEach(async (to, from) => {
       ].includes(err.reason)
     )
       return { path: "/login", query: { return: safeReturn(to.path) } };
-    return true;
+    if (!me.value) return { path: "/login", query: { return: safeReturn(to.path) } };
+    return false;
   }
   if (!isCurrent(owner)) return false;
   if (!me.value) return "/login";

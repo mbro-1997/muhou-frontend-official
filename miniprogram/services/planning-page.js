@@ -116,15 +116,17 @@ function replaceItems(page, items, field = "items") {
     appendItems(page, items.slice(20), field);
     return;
   }
-  for (let start = 0; start < items.length; start += 20) {
-    const update = {};
-    items.slice(start, start + 20).forEach((item, offset) => {
-      const index = start + offset;
-      if (!previous[index] || JSON.stringify(item) !== JSON.stringify(previous[index]))
-        update[field + "[" + index + "]"] = item;
-    });
-    if (Object.keys(update).length) page.setData(update);
-  }
+  let update = {}, count = 0;
+  items.forEach((item, index) => {
+    if (previous[index] === item || (previous[index] && JSON.stringify(item) === JSON.stringify(previous[index]))) return;
+    update[field + "[" + index + "]"] = item;
+    if (++count === 20) {
+      page.setData(update);
+      update = {};
+      count = 0;
+    }
+  });
+  if (count) page.setData(update);
 }
 function appendItems(page, items, field = "items") {
   const base = page.data[field].length;

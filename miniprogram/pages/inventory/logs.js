@@ -40,4 +40,4 @@ require("../../session/page")({
   prev() {
     if (!this.data.busy && this.data.page > 1) return this.readPage(this.data.page - 1);
   },
-});
+}, "pages/inventory/logs");

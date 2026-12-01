@@ -92,9 +92,11 @@ const session = useSessionView(() => {
 watch(
   queue,
   async (config, _, onCleanup) => {
+    const controller = new AbortController();
     let active = true;
     onCleanup(() => {
       active = false;
+      controller.abort();
     });
     result.value = {};
     if (!config) return;
@@ -104,7 +106,7 @@ watch(
     if (endpoint === "dashboard") {
       if (!me.value?.permissions.includes("admin:dashboard:view")) return;
       try {
-        const data = await api<Record<string, string>>("/api/admin/dashboard");
+        const data = await api<Record<string, string>>("/api/admin/dashboard", "GET", undefined, false, undefined, controller.signal);
         if (current()) result.value = data;
       } catch {
         if (current()) result.value = {};
@@ -124,7 +126,7 @@ watch(
           }
           params.set("page", "1");
           params.set("pageSize", "1");
-          const data = await api<{ total: string }>("/api/admin/" + endpoint + "?" + params);
+          const data = await api<{ total: string }>("/api/admin/" + endpoint + "?" + params, "GET", undefined, false, undefined, controller.signal);
           if (current()) result.value[criteria] = data.total;
         } catch {
           if (current()) result.value[criteria] = "读取失败";

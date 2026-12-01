@@ -342,3 +342,71 @@ test('管理员按批次恢复超时已阅请求，A 和 B 分别使用自己的
   assert.equal(audit.size, 2);
   assert.equal(page.pending.value, null);
 });
+
+test("业务读取被拒绝保留菜单，并使下次导航重新核对权限", async () => {
+  const f = fixture();
+  const state = f.load("session/state.ts");
+  const http = f.load("api/http.ts");
+  const read = state.loadIdentity();
+  f.reply(f.pending[0]);
+  f.reply(f.pending[1]);
+  await read;
+  const menus = state.menus.value;
+  assert.ok(menus.length);
+  assert.equal(state.identityIsFresh(), true);
+  f.advance(30001);
+  assert.equal(state.identityIsFresh(), false);
+  state.explain(new http.ApiError("PERMISSION_DENIED"));
+  assert.equal(state.menus.value, menus);
+  assert.ok(state.me.value);
+});
+
+test("首次身份读取不可用时跳回登录并保留已注册目标", async () => {
+  const f = fixture();
+  f.load("router/index.ts");
+  const to = { path: "/system/menus", query: {} };
+  const navigation = f.guards[0](to, { path: "/login" });
+  f.pending[0].reject(Error("offline"));
+  const result = await navigation;
+  assert.equal(result.path, "/login");
+  assert.equal(result.query.return, to.path);
+});
+
+test("写方法复用当前 CSRF，读取请求保持无 CSRF，调用方可取消在途读取", async () => {
+  const f = fixture();
+  const http = f.load("api/http.ts");
+  const ready = http.refreshCsrf();
+  f.reply(f.pending[0]);
+  await ready;
+  for (const method of ["POST", "PUT", "PATCH", "DELETE", "GET", "HEAD", "OPTIONS"]) {
+    const controller = new AbortController();
+    const result = http.api("/api/admin/me", method, undefined, false, undefined, controller.signal).catch(e => e);
+    const request = f.pending.at(-1);
+    assert.equal(!!request.options.headers["X-CSRF-Token"], ["POST", "PUT", "PATCH", "DELETE"].includes(method));
+    controller.abort();
+    assert.equal(request.options.signal.aborted, true);
+    request.reject(Error("aborted"));
+    assert.equal((await result).reason, "NETWORK_UNKNOWN");
+  }
+});
+
+test("已登录管理员的授权缓存过期后，身份服务故障会停止新导航", async () => {
+  const f = fixture();
+  const state = f.load("session/state.ts");
+  const read = state.loadIdentity();
+  f.reply(f.pending[0]);
+  f.reply(f.pending[1]);
+  await read;
+  f.load("router/index.ts");
+  const guard = f.guards[0];
+  const from = { path: "/system/menus" };
+  const to = { path: "/system/accounts", query: {} };
+  assert.equal(await guard(to, from), true);
+  assert.equal(f.pending.length, 2);
+  f.advance(30001);
+  const retry = guard(to, from);
+  f.pending[2].reject(Error("offline"));
+  assert.equal(await retry, false);
+  assert.ok(state.me.value);
+  assert.ok(state.notice.value);
+});

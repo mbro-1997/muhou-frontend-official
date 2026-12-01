@@ -29,7 +29,7 @@ npm run dev
 
 开发者工具导入 miniprogram 目录，用户已在开发者工具创建项目并填入 AppID，保留该用户配置；本轮实际运行基础库 3.15.2。开发版地址由 `miniprogram/config/development.js` 的 local/lan 切换；当前 LAN 地址取该文件的 `lanHost`，手机与电脑连接同一局域网。非 develop 的 baseUrl 为空并拒绝请求。urlCheck=false 只供本机，发布前必须核实 AppID 的正式使用范围、配置 HTTPS 合法域名并开启域名校验；本 D1 没有上传或发布。
 
-测试身份由后端 src/test 下 MiniSessionCli 创建：在后端先执行 `mvn -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/d1/classpath.txt`，再执行 `python3 src/test/run-mini-cli.py .local/runtime.properties .local/mini-new.json`；输出文件须不存在，权限自动设为 600。通过开发者工具本地调试控制台调用 `wx.setStorageSync('mj.session', '<仅从本机秘密文件取得的随机会话>')`，之后重新打开“我的”。不要提交该命令的实际值，不拍摄控制台凭据，不加入应用包。退出会清本地存储并调用真实 /api/auth/logout。
+测试身份由后端 src/test 下 MiniSessionCli 创建：在后端先执行 `mvn -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/d1/classpath.txt`，再执行 `python3 src/test/run-mini-cli.py .local/runtime.properties .local/mini-new.json`；输出文件须不存在，权限自动设为 600。通过开发者工具本地调试控制台调用 `wx.setStorageSync('mj.session', '<仅从本机秘密文件取得的随机会话>')`，之后将小程序切到后台再回前台以同步会话。不要提交该命令的实际值，不拍摄控制台凭据，不加入应用包。退出会清本地存储并调用真实 /api/auth/logout。
 
 五个 Tab、身份引导与工厂入口已实现；未交付业务明确占位，不编造库存或订单。已在 Nightly 2.02.2606022 / 基础库 3.15.2 实测五 Tab、真实上下文、身份引导返回、退出及受控到期；临时服务端口已关闭。
 
@@ -76,4 +76,6 @@ B定向前端命令：仓库根`node --test tests/factory-client.test.cjs tests/
 
 已知B-R01～04缺陷已修复，证据及原生/视觉余项见C-22第8.4～8.6节，待总工复核。当前正式本地后端使用`target/d2b-review/mujian-backend-0.1.0.jar`（local profile、既有LAN配置，`-Djava.net.preferIPv4Stack=true`位于`-jar`前），18080/5173保留，隔离5175已停止。此处覆盖上文历史构建路径；未执行新迁移，禁止修改已应用V7/V8。
 
-前端根`node scripts/sync-response-contracts.cjs --check`核对正式D1/A/B派生响应注册表及B运行副本（小程序使用factory-contract-data.js，不以require加载JSON）；无--check时重新生成。共享请求按具体操作完整schema分类可信业务拒绝、会话失效及未知结果。仅增量实采契约验证时同时指定`MJ_INCREMENTAL=1`和新`MJ_EVIDENCE_DIR`，使用既有factory-contract.test.cjs，缺实际批准错误样本会失败，不会跳过。无关已过项继续复用，不重复全量或迁移验证。
+前端根`node scripts/sync-response-contracts.cjs --check`核对正式D1/A/B派生响应注册表及B运行副本（小程序共用 response-contract-data.js 校验各操作）；无--check时重新生成。共享请求按具体操作完整schema分类可信业务拒绝、会话失效及未知结果。仅增量实采契约验证时同时指定`MJ_INCREMENTAL=1`和新`MJ_EVIDENCE_DIR`，使用既有factory-contract.test.cjs，缺实际批准错误样本会失败，不会跳过。无关已过项继续复用，不重复全量或迁移验证。
+
+体验或正式版使用独立的上传工程。在前端仓库运行 `node scripts/prepare-mini-release.cjs trial https://实际服务域名`（正式版用 `release`），在开发者工具打开输出目录。开发账号入口与局域网配置会从该工程移除。

@@ -1,4 +1,4 @@
-// 精确路径优先，参数仅匹配一个非空路径段。两份契约独立建索引。
+// 精确路径优先，参数仅匹配一个非空路径段。各操作共享索引。
 module.exports = function indexRoutes(paths) {
   const parameters = Object.keys(paths).filter(path => path.includes("{")).map(path => {
     const segments = path.split("/").map(segment =>

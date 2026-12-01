@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
@@ -279,10 +280,21 @@ function filter() {
   page.value = 1;
   load();
 }
-function identityPhotoSource(signedUrl: string) {
-  if (!import.meta.env.DEV) return signedUrl;
-  const url = new URL(signedUrl);
-  return "/__realname-photo/" + url.host + url.pathname + url.search;
+// 两张照片共用一次详情续签。同一批次至多自动重试一次，避免坏图反复请求。
+let photoRetryVersion = -1;
+async function renewIdentityPhotos() {
+  if (!detail.value?.identityDocuments || photoRetryVersion === version) return;
+  const owner = view.capture(), request = version;
+  photoRetryVersion = request;
+  try {
+    const fresh = await api<Detail>(root.value + "/" + id.value);
+    if (current(owner, request) && detail.value) detail.value.identityDocuments = fresh.identityDocuments;
+  } catch (e) {
+    if (current(owner, request)) {
+      if (detail.value) detail.value.identityDocuments = null;
+      explain(e);
+    }
+  }
 }
 function open(row: Row) {
   router.push({ path: route.path, query: { id: row.id } });
@@ -383,8 +395,7 @@ function resetFilters() {
           placeholder="选择日期和时间" />
       </el-form-item>
     </DeskFilters>
-    <el-table
-      show-overflow-tooltip
+    <DeskTable
       :data="items"
       v-loading="busy"
       :empty-text="notice ? '申请暂无法显示，请重试' : '暂无符合条件的申请'">
@@ -410,7 +421,7 @@ function resetFilters() {
           <el-button link class="desk-row-link" size="small" @click="open(s.row)">审核详情</el-button>
         </template>
       </el-table-column>
-    </el-table>
+    </DeskTable>
     <DeskPager
       :page="page"
       :total="total"
@@ -467,8 +478,8 @@ function resetFilters() {
         <h3>{{ props.domain === "realname" ? "证件正反面" : "学生证材料" }}</h3>
         <template v-if="props.domain === 'realname'">
           <div v-if="detail.identityDocuments" :key="detail.application.id" class="images">
-            <img :src="identityPhotoSource(detail.identityDocuments.frontUrl)" alt="身份证正面" referrerpolicy="no-referrer" />
-            <img :src="identityPhotoSource(detail.identityDocuments.backUrl)" alt="身份证反面" referrerpolicy="no-referrer" />
+            <img :src="detail.identityDocuments.frontUrl" @error="renewIdentityPhotos" alt="身份证正面" referrerpolicy="no-referrer" />
+            <img :src="detail.identityDocuments.backUrl" @error="renewIdentityPhotos" alt="身份证反面" referrerpolicy="no-referrer" />
           </div>
           <p v-else>当前账号无证件照片查看权限。</p>
         </template>

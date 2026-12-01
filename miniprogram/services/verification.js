@@ -53,7 +53,9 @@ async function uploadPrivate(endpoint, path, formData, field, requestId, options
           const n = JSON.parse(r.data);
           if (r.statusCode !== 200 || n.code !== "OK") {
             let message = "材料上传失败，请检查文件后重试";
-            if (n.reasonCode === "OBJECT_STORAGE_UNAVAILABLE") {
+            const failure = r.statusCode === 401 && http.handleFailure(endpoint, "POST", 401, n, owner);
+            if (failure.outcome === "session-expired") message = "登录已失效，请重新登录";
+            else if (n.reasonCode === "OBJECT_STORAGE_UNAVAILABLE") {
               message = "文件存储暂不可用，请稍后重试";
             } else if (endpoint === "/api/me/prop-materials" &&
                 (r.statusCode === 413 || n.reasonCode === "MATERIAL_TOO_LARGE")) {

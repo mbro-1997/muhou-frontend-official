@@ -42,12 +42,14 @@ function client(status, body, throws = false) {
   );
   vm.runInNewContext(code, {
     exports,
-    require: (name) =>
-      name === "../session/boundary"
+    require: (name) => {
+      name = name.replace(/\?responses$/, "");
+      return name === "../session/boundary"
         ? boundary
         : /^\.\/(?:[a-z0-9]+\.)?contract\.json$/.test(name)
         ? requireWeb("./src/api/" + name.slice(2))
-        : requireWeb(name),
+        : requireWeb(name);
+    },
     AbortSignal,
     fetch: async () => {
       if (throws) throw Error("offline");

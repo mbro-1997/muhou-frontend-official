@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ElDatePicker } from "element-plus";
-import "element-plus/es/components/date-picker/style/css";
 withDefaults(defineProps<{ start: string; end: string; prefix?: string }>(), {
   prefix: "",
 });

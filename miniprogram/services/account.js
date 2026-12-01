@@ -15,7 +15,6 @@ async function context(interactive = false) {
   const match = c && actions[c.registrationStage];
   if (
     !c ||
-    Object.keys(c).length !== 7 ||
     !match ||
     c.roleCode !== match[0] ||
     !["active", "disabled"].includes(c.userStatus) ||

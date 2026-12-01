@@ -11,7 +11,7 @@
       <button class="primary-btn" bindtap="adjust" disabled="{{!sku.canAdjustInventory}}">申请库存调整</button>
     </view>
   </view>
-  <prop-fields fields="{{sku.fields}}"/>
+  <prop-fields revision="{{sku.version}}" fields="{{sku.fields}}"/>
   <view class="panel">
     <view class="detail-edits">
       <button bindtap="update" disabled="{{sku.pendingApplicationId || (sku.skuStatus!=='online' && sku.skuStatus!=='offline')}}">申请更新资料</button>

@@ -27,7 +27,7 @@ function fixture(role='supplier') {
 }
 for(const name of ['home','plan','checklist','mine'])test(name+' return keeps mounted factory root while revalidating server state',async()=>{
   const f=fixture(),p=f.page(name);await p.onShow();assert.equal(p.data.rootReady,true);
-  p.onPageScroll({scrollTop:388});p.onHide();f.updates.length=0;
+  p.onPageScroll?.({scrollTop:388});p.onHide();f.updates.length=0;
   let complete;f.reply(()=>new Promise(r=>complete=r));const returning=p.onShow();
   assert.equal(p.data.rootReady,true,'return must not replace page with loading state');assert.equal(p.data.rootLoading,true);
   if(name==='plan'){p.factoryCreate({currentTarget:{dataset:{type:'A_ASSET'}}});assert.equal(f.nav.length,0,'publish waits for refreshed permissions');}

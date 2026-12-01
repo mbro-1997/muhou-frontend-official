@@ -70,8 +70,6 @@ function fixture(pageName, context = {}, realHttp = false) {
                 pending.push({ args, resolve, reject }),
               ),
           };
-        if (target.endsWith("/services/factory-contract.js"))
-          return { assertResponse: (_p, _m, v) => v };
         if (target.endsWith("/config/environment.js"))
           return { baseUrl: "https://fixture.invalid" };
         if (target.endsWith("/session/activity.js"))
@@ -125,11 +123,11 @@ function fixture(pageName, context = {}, realHttp = false) {
 }
 const tick = () => new Promise((r) => setImmediate(r));
 const id = "123456789abc4def8abc123456789abc";
-function labelRow() {
+function labelRow(type = "SN") {
   const f = fixture();
   f.load("components/inventory-label/index.js");
-  const qr = {id, skuId:"sku", targetType:"SN", targetId:"sn", snCode:"SN-1", skuCode:"SKU-1", imageStatus:"ready", status:"bound"};
-  const row = { ...f.component.methods, data:{...f.component.data, qrId:id, targetId:"sn", sku:{id:"sku",assetType:"A_ASSET",fields:{propName:"椅"}}},
+  const qr = {id, skuId:"sku", targetType:type, targetId:type === "SN" ? "sn" : "sku", snCode:type === "SN" ? "SN-1" : null, skuCode:"SKU-1", image:{url:"https://cos.example.invalid/tag?q-signature=a%2Fb&v=1", expiresAt:"2099-01-01T00:00:00Z"}, imageStatus:"ready", status:"bound"};
+  const row = { ...f.component.methods, data:{...f.component.data, qrId:id, targetId:qr.targetId, sku:{id:"sku",assetType:type === "SN" ? "A_ASSET" : "B_CONSUMABLE",fields:{propName:"椅"}}},
     setData(patch){Object.assign(this.data,patch);} };
   row.reset();
   f.api.request = async () => qr;
@@ -137,19 +135,38 @@ function labelRow() {
   f.wx.downloadFile = o => {f.download = o};
   f.wx.saveImageToPhotosAlbum = o => {f.album = o};
   f.load("services/prop-label.js").render = async (_row, path, data) => {
-    assert.equal(path,"raw.png");assert.equal(data.serial,"SN-1");return "printed.png";
+    assert.equal(path,"raw.png");assert.equal(data.serial,qr.snCode || "");return "printed.png";
   };
   return {f, row, qr};
 }
-test("行内生成标签并在本行保存同一张 PNG，生成时不打开新页或大图", async () => {
-  const {f,row} = labelRow();
-  const generating = row.print();await tick();
-  assert.equal(f.download.header.Authorization,"Bearer owner-A");
-  assert.equal(f.download.url,"https://fixture.invalid/api/me/prop-qr/"+id+"/image");
-  f.download.success({statusCode:200,tempFilePath:"raw.png"});await generating;
-  assert.equal(row.data.file,"printed.png");assert.equal(f.album,undefined);assert.deepEqual(f.nav,[]);
-  const saving = row.print();await tick();assert.equal(f.album.filePath,row.data.file);
-  f.album.success();await saving;assert.equal(f.wx.lastToast.title,"已保存标签图片");
+for (const type of ["SN", "SKU"]) test(type + " 以签名原码生成标签，预览和相册使用同一成品", async () => {
+  const {f,row,qr} = labelRow(type);
+  const generating = row.print(); await tick();
+  assert.equal(f.download.header, undefined);
+  assert.equal(f.download.url, qr.image.url);
+  f.download.success({statusCode:200,tempFilePath:"raw.png"}); await generating;
+  assert.equal(row.data.file,"printed.png");
+  f.wx.previewImage = options => { assert.equal(options.urls[0],row.data.file); };
+  row.preview();
+  const saving = row.print(); await tick();
+  assert.equal(f.album.filePath,row.data.file);
+  f.album.success(); await saving;
+  assert.equal(f.wx.lastToast.title,"已保存标签图片");
+});
+
+test("标签签名失效按同一二维码重读一次并复核绑定", async () => {
+  const {f,row,qr} = labelRow();
+  let reads = 0;
+  f.api.request = async path => {
+    assert.equal(path, "me/prop-qr/" + id);
+    reads++;
+    return reads === 1 ? {...qr, image:{...qr.image, expiresAt:"2020-01-01T00:00:00Z"}} : qr;
+  };
+  const loading = row.print(); await tick();
+  assert.equal(reads, 2);
+  assert.equal(f.download.url, qr.image.url);
+  f.download.success({statusCode:200,tempFilePath:"raw.png"}); await loading;
+  assert.equal(row.data.file, "printed.png");
 });
 test("原码下载错误保留重试，迟到的旧会话结果不能生成标签", async () => {
   for (const [msg,expected] of [["downloadFile:fail privacy permission denied",/授权/],["downloadFile:fail timeout",/图片下载失败/]]) {
@@ -168,18 +185,15 @@ test("保存时处理相册授权、撤销绑定与账号变化", async () => {
   assert.match(f.wx.lastToast.title,/相册权限/);
   f.album=undefined;qr.status="revoked";await row.print();assert.equal(row.data.file,"");assert.equal(f.album,undefined);
 });
-test("C factory material previews use the authenticated file endpoint and a temporary path", async () => {
-  const f = fixture("props/scan/index");
-  const api = f.load("services/props.js");
-  const locator = { sourceType: "sku_audit", sourceId: id, section: "proposed", index: 0 };
-  f.wx.downloadFile = (o) => { f.download = o; };
-  f.wx.previewImage = (o) => { f.viewer = o; };
-  const preview = api.preview(locator);
-  assert.equal(f.download.url, "https://fixture.invalid/api/me/prop-materials/content?sourceType=sku_audit&sourceId=" + id + "&section=proposed&index=0");
-  assert.equal(f.download.header.Authorization, "Bearer owner-A");
-  f.download.success({ statusCode: 200, tempFilePath: "photo.jpg" });
-  await preview;
-  assert.equal(f.viewer.urls[0], "photo.jpg");
+test("编辑中新选择的本机照片直接预览", async () => {
+  const f = fixture();
+  f.load("components/prop-image/index.js");
+  const c = { ...f.component.methods, data:{localPath:"wxfile://new.jpg"}, attachedToPage:true,
+    setData(value) { Object.assign(this.data, value); } };
+  f.wx.previewImage = options => { f.viewer = options; };
+  await c.preview();
+  assert.equal(f.viewer.current, c.data.localPath);
+  assert.equal(f.pending.length, 0);
 });
 test("C B scan confirmation opens the identified inventory without history or writes", () => {
   const f = fixture("props/scan/index");
@@ -524,13 +538,16 @@ function c1297Response(e, data) {
   assert.ok(record, "response must have been recorded over real HTTP");
   return record;
 }
-// Historical HTTP predates Image.cacheKey. Adapt only that explicit schema addition;
-// preserve the original capture and all original business values.
+// Replay historical business values with the current public image contract.
 function currentC1297Fixture(body) {
   const copy = structuredClone(body);
   for (const value of [copy.data?.prop?.cover, ...(copy.data?.details?.images || [])]) {
-    if (value && !value.cacheKey)
+    if (!value) continue;
+    if (!value.cacheKey)
       value.cacheKey = require("node:crypto").createHash("sha256").update(new URL(value.url).pathname).digest("hex");
+    value.thumbnailUrl = "https://img.example.invalid/" + value.cacheKey + "/thumb.jpg";
+    value.url = "https://img.example.invalid/" + value.cacheKey + "/large.jpg";
+    delete value.expiresAt;
   }
   return copy;
 }
@@ -1337,15 +1354,15 @@ test("browse experience valid image URLs survive refresh and expired SKU renewal
   assert.equal((await one).url, "new");
   assert.equal((await two).url, "newB");
 });
-test("browse experience lazy image waits for viewport and permits one failure renewal", async () => {
+test("browse experience lazy image waits for viewport and retries its returned thumbnail without a detail request", async () => {
   const f = fixture();
   f.setNow(Date.parse("2026-11-05T12:00:00Z"));
   f.load("components/public-prop-image/index.js");
   const definition = f.component;
   const image = {
     cacheKey: "a".repeat(64),
-    url: "first",
-    expiresAt: "2026-11-05T20:30:00.000",
+    url: "https://media.invalid/large.jpg",
+    thumbnailUrl: "https://media.invalid/thumb.jpg",
   };
   let visible,
     renewals = 0;
@@ -1389,13 +1406,13 @@ test("browse experience lazy image waits for viewport and permits one failure re
   assert.equal(c.data.src, "");
   visible({ intersectionRatio: 1 });
   await tick();
-  assert.equal(c.data.src, "https://fixture.invalid/api/public/props/sku/images/" + image.cacheKey);
+  assert.equal(c.data.src, image.thumbnailUrl);
   assert.equal(renewals, 0);
   await c.failed();
-  assert.equal(c.data.src, "https://fixture.invalid/api/public/props/sku/images/" + image.cacheKey);
-  assert.equal(renewals, 1);
+  assert.equal(c.data.src, image.thumbnailUrl);
+  assert.equal(renewals, 0);
   await c.failed();
-  assert.equal(renewals, 1);
+  assert.equal(renewals, 0);
   assert.equal(c.data.src, "");
   definition.lifetimes.detached.call(c);
 });
@@ -1431,8 +1448,8 @@ test("browse experience carousel loads only activated slides and keeps displayed
   const definition = f.component;
   const image = {
     cacheKey: "a".repeat(64),
-    url: "first",
-    expiresAt: "2026-11-05T20:30:00.000+08:00",
+    url: "https://media.invalid/large.jpg",
+    thumbnailUrl: "https://media.invalid/thumb.jpg",
   };
   const c = {
     ...definition.methods,
@@ -1440,6 +1457,7 @@ test("browse experience carousel loads only activated slides and keeps displayed
       ...definition.data,
       image,
       skuId: "sku",
+      fullSize: true,
       lazy: false,
       active: false,
     },
@@ -1455,14 +1473,29 @@ test("browse experience carousel loads only activated slides and keeps displayed
   assert.equal(c.data.src, "");
   c.data.active = true;
   await c.sync();
-  assert.equal(c.data.src, "https://fixture.invalid/api/public/props/sku/images/" + image.cacheKey);
+  assert.equal(c.data.src, image.url);
   f.setNow(Date.parse("2026-11-05T12:31:00Z"));
   c.data.active = false;
   await c.sync();
-  assert.equal(c.data.src, "https://fixture.invalid/api/public/props/sku/images/" + image.cacheKey);
+  assert.equal(c.data.src, image.url);
   f.session.replace("new-owner");
   assert.equal(c.data.src, "");
   definition.lifetimes.detached.call(c);
+});
+
+test("preview starts on the second original and preserves gallery order and position", () => {
+  const { page, wx } = fixture("props/product");
+  const images = ["first", "second", "third"].map(key => ({
+    cacheKey: key, thumbnailUrl: "https://media.invalid/thumb/" + key, url: "https://media.invalid/full/" + key,
+  }));
+  page.setData({ details: { images } });
+  page.imageChanged({ detail: { current: 1 } });
+  let preview;
+  wx.previewImage = options => { preview = options; };
+  page.preview({ currentTarget: { dataset: { index: 1 } } });
+  assert.equal(preview.current, images[1].url);
+  assert.deepEqual(Array.from(preview.urls), images.map(image => image.url));
+  assert.equal(page.data.currentImage, 1);
 });
 
 test("browse experience changed totals rebuild instead of mixing batches", async () => {

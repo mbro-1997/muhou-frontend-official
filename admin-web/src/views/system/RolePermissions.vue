@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import DeskTable from "../../components/DeskTable.vue";
 import DeskPanel from "../../components/DeskPanel.vue";
 import type { Menu } from "../../session/state";
 
@@ -84,7 +85,7 @@ function toggle(id: string, checked: boolean) {
       :title="roleName + ' · 菜单与按钮授权'"
       :meta="hasDirectory ? nodes.length + ' 个一级节点 · 已授权 / 总项' : undefined">
       <slot />
-      <el-table :data="rows" row-key="id" empty-text="暂无可显示的授权节点" class="permission-matrix">
+      <DeskTable :data="rows" row-key="id" empty-text="暂无可显示的授权节点" class="permission-matrix">
         <el-table-column :label="hasDirectory ? '菜单组' : '菜单节点编号'" min-width="205">
           <template #default="{ row }">
             <el-checkbox
@@ -102,6 +103,7 @@ function toggle(id: string, checked: boolean) {
             v-for="col in columns"
             :key="col.key"
             :label="col.label"
+            :show-overflow-tooltip="false"
             align="center"
             min-width="74">
             <template #default="{ row }">
@@ -121,7 +123,7 @@ function toggle(id: string, checked: boolean) {
             </template>
           </el-table-column>
         </template>
-      </el-table>
+      </DeskTable>
     </DeskPanel>
   </div>
 </template>

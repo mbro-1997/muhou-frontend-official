@@ -128,6 +128,7 @@ async function preview(root, file) {
   const { url } = await http.request(
     root + "/materials/" + file.materialId + "/view",
   );
+  session.assertCurrent(owner);
   if (file.type === "image") return wx.previewImage({ urls: [url] });
   const response = await new Promise((resolve, reject) =>
     wx.downloadFile({ url, success: resolve, fail: reject }),

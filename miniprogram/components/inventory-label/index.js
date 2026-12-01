@@ -35,29 +35,26 @@ Component({
           await api.request("me/prop-qr/" + qrId + "/retry-image", "POST");
           if (!current()) return;
         }
-        const qr = await api.request("me/prop-qr/" + qrId);
-        if (!current()) return;
-        const expectedType = sku.assetType === "A_ASSET" ? "SN" : "SKU";
-        if (qr.id !== qrId || qr.skuId !== sku.id || qr.targetId !== targetId ||
-            qr.targetType !== expectedType || qr.status !== "bound") {
-          this.reset();
-          hint("标签绑定已变化，请刷新列表");
-          return;
-        }
-        this.setData({ qr, retryImage: qr.canRetryImage && qr.imageStatus === "failed" });
-        if (qr.imageStatus !== "ready") {
-          this.setData({ file: "", notice: qr.imageStatus === "failed" ? "原码生成失败" : "原码生成中，请稍后再试" });
-          return;
-        }
+        let qr = await this.readBoundQr(qrId, sku, targetId, current);
+        if (!qr || !current()) return;
         if (file) {
           await label.saveToAlbum(file, current);
           if (current()) wx.showToast({ title: "已保存标签图片" });
           return;
         }
+        let source;
+        try {
+          source = await api.downloadLabelCode(qr.image);
+        } catch (error) {
+          if (!current() || !qr.image?.expiresAt || api.signedImageValid(qr.image)) throw error;
+          // 签名在下载前或传输期间到期；用同一绑定再签一次。
+          qr = await this.readBoundQr(qrId, sku, targetId, current);
+          if (!qr || !current()) return;
+          source = await api.downloadLabelCode(qr.image);
+        }
+        if (!current()) return;
         const data = label.labelData(qr, sku);
         if (!data) throw Error("标签资料不完整，请刷新后重试");
-        const source = await api.qrImageFile(qr.id);
-        if (!current()) return;
         const path = await label.render(this, source, data);
         if (current()) this.setData({ file: path });
       } catch (e) {
@@ -68,6 +65,20 @@ Component({
       } finally {
         if (current()) this.setData({ busy: false });
       }
+    },
+    async readBoundQr(id, sku, targetId, current) {
+      const qr = await api.request("me/prop-qr/" + id);
+      if (!current()) return;
+      const expectedType = sku.assetType === "A_ASSET" ? "SN" : "SKU";
+      if (qr.id !== id || qr.skuId !== sku.id || qr.targetId !== targetId ||
+          qr.targetType !== expectedType || qr.status !== "bound") {
+        this.reset();
+        hint("标签绑定已变化，请刷新列表");
+        return;
+      }
+      this.setData({ qr, retryImage: qr.canRetryImage && qr.imageStatus === "failed" });
+      if (qr.imageStatus === "ready") return qr;
+      this.setData({ file: "", notice: qr.imageStatus === "failed" ? "原码生成失败" : "原码生成中，请稍后再试" });
     },
     async confirm() {
       const { qr, busy } = this.data;

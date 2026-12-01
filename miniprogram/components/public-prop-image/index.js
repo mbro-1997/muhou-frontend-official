@@ -9,13 +9,14 @@ Component({
     skuId: { type: String, value: "" },
     startDate: { type: String, value: "" },
     endDate: { type: String, value: "" },
+    fullSize: { type: Boolean, value: false },
     lazy: { type: Boolean, value: true },
-    active: { type: Boolean, value: false },
+    active: { type: null, value: null },
     mode: { type: String, value: "aspectFill" },
   },
   data: { src: "", error: false },
   observers: {
-    "image,active,skuId,resourceType,resourceId,resourceVersion": function () {
+    "image,active,fullSize,skuId,resourceType,resourceId,resourceVersion": function () {
       if (this.readyToLoad) this.sync();
     },
   },
@@ -23,6 +24,8 @@ Component({
     attached() {
       this.stop = session.subscribe(() => {
         this.round = (this.round || 0) + 1;
+        this.imageKey = null;
+        this.loading = false;
         this.setData({ src: "", error: false });
       });
     },
@@ -42,7 +45,8 @@ Component({
               this.sync();
             }
           });
-      } else this.sync();
+      }
+      this.sync();
     },
     detached() {
       this.readyToLoad = false;
@@ -60,6 +64,7 @@ Component({
         this.data.resourceId,
         this.data.resourceVersion,
         this.data.image && this.data.image.cacheKey,
+        store.images.source(this.data.image, this.data.fullSize),
       ].join(":");
       if (key !== this.imageKey) {
         this.imageKey = key;
@@ -72,7 +77,8 @@ Component({
         this.setData({ src: "", error: true });
         return;
       }
-      if (this.data.src || this.loading || !(this.near || this.data.active))
+      const visible = this.data.active === true || (this.data.lazy ? this.near : this.data.active !== false);
+      if (this.data.src || this.loading || !visible)
         return;
       return this.load(false);
     },
@@ -81,8 +87,14 @@ Component({
         owner = session.capture();
       this.loading = true;
       try {
-        const resource = this.data.resourceType,
-          id = this.data.resourceId;
+        const picture = this.data.image;
+        const resource = this.data.resourceType, id = this.data.resourceId;
+        if (picture.thumbnailUrl || !resource) {
+          const src = store.images.source(picture, this.data.fullSize);
+          this.setData({ src, error: !src });
+          return;
+        }
+        // 兼容旧签名快照：仅从原方案、清单、分享或订单续取。
         const planning = require("../../services/planning");
         const resourcePath =
           resource === "share"
@@ -97,27 +109,15 @@ Component({
         const image = await store.images.ensure(
           this.data.image,
           this.data.skuId,
-          () =>
-            resource
-              ? planning.get(resourcePath, resource === "share")
-              : store.detail(
-                  this.data.skuId,
-                  {
-                    startDate: this.data.startDate,
-                    endDate: this.data.endDate,
-                  },
-                  true,
-                ),
+          () => planning.get(resourcePath, resource === "share"),
           failed,
-          resource
-            ? {
-                scope: resource + ":" + id + ":" + this.data.resourceVersion,
-                extract: resource === "order" || resource === "factory-order"
-                  ? (result) => result.items.map(item => item.image).filter(Boolean)
-                  : planning.extract,
-                current: () => round === this.round,
-              }
-            : {},
+          {
+            scope: resource + ":" + id + ":" + this.data.resourceVersion,
+            extract: resource === "order" || resource === "factory-order"
+              ? (result) => result.items.map(item => item.image).filter(Boolean)
+              : planning.extract,
+            current: () => round === this.round,
+          },
         );
         if (
           !this.readyToLoad ||
@@ -125,8 +125,8 @@ Component({
           !session.isCurrent(owner)
         )
           return;
-        const src = image && (resource ? image.url : store.images.publicPropContentUrl(this.data.skuId, image));
-        this.setData({ src: src || "", error: !image });
+        const src = store.images.source(image, this.data.fullSize);
+        this.setData({ src: src || "", error: !src });
       } catch (error) {
         if (round === this.round && session.isCurrent(owner)) {
           this.setData({ error: true });
@@ -146,7 +146,7 @@ Component({
       }
       this.retried = true;
       const round = this.round;
-      // 同源图片地址稳定，先移除失败节点，再挂载一次以触发实际重试。
+      // 移除失败节点，让微信对响应中的图片地址重试一次。
       await new Promise(resolve => this.setData({ src: "" }, resolve));
       if (this.readyToLoad && this.round === round) return this.load(true);
     },

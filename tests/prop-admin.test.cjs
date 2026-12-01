@@ -223,3 +223,38 @@ test("successful reissue refreshes the asset identity before showing its new QR"
   await run;
   assert.equal(f.c.asset.value.currentQrId, f.c.qr.value.id);
 });
+
+test("切换材料或会话后，迟到的签名地址不会覆盖当前图片", async () => {
+  let session = 1;
+  const pending = [];
+  const firstLocator = { sourceType: "sku_audit", sourceId: "test", section: "proposed", index: 0 };
+  const props = { locator: firstLocator, alt: "审核图片" };
+  const page = fixture({
+    props,
+    mocks: {
+      "../../api/props": {
+        viewPropMaterial: locator => new Promise(resolve => pending.push({ locator, resolve })),
+      },
+      "../../session/view": {
+        useSessionView: () => ({ capture: () => session, current: owner => owner === session }),
+      },
+      "element-plus/es/components/image/style/css": {},
+    },
+  }).load("views/props/PropMaterialImage.vue", ["load", "image"]);
+  const earlier = page.load();
+  props.locator = { ...firstLocator, index: 1 };
+  const later = page.load();
+  const latestUrl = "https://example.invalid/test?q-signature=a%2Bb&token=x%3D";
+  pending[1].resolve({ url: latestUrl, expiresAt: "2099-01-01T00:00:00.000+08:00" });
+  await later;
+  pending[0].resolve({ url: "https://example.invalid/previous" });
+  await earlier;
+  assert.equal(page.image.value.url, latestUrl);
+  assert.equal(pending[1].locator, props.locator);
+
+  const afterLogout = page.load();
+  session++;
+  pending[2].resolve({ url: latestUrl });
+  await afterLogout;
+  assert.equal(page.image.value, null);
+});

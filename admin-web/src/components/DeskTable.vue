@@ -1,4 +1,4 @@
-<script setup lang="ts" generic="T extends Record<string, any>">
+<script setup lang="ts" generic="T extends Record<string, unknown>">
 // Element Plus applies this to value columns. Action columns opt out explicitly.
 defineProps<{ data: T[]; emptyText: string }>();
 </script>

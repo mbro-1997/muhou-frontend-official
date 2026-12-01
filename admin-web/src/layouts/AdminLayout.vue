@@ -110,7 +110,7 @@ async function exit() {
       </header>
       <div class="page">
         <el-alert v-if="notice" :title="notice" type="warning" :closable="false" class="notice" />
-        <router-view />
+        <router-view v-if="me" :key="me.userId + route.path" />
       </div>
     </main>
   </div>

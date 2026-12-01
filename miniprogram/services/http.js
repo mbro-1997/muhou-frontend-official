@@ -120,6 +120,11 @@ const errors = {
   ACCOUNT_CONTEXT_INCONSISTENT: "账号数据不一致，请联系平台。",
   TOO_MANY_REQUESTS: "操作过于频繁，请稍后重试。",
 };
+function handleFailure(path, method, status, body, owner) {
+  const failure = protocol.failure(path, method, status, body);
+  if (failure.outcome === "session-expired") session.clear(owner, errors[failure.reason]);
+  return failure;
+}
 function request(
   path,
   method = "GET",
@@ -205,6 +210,14 @@ function request(
             }
           } else d = null;
         }
+        if (path === "/api/me/context" && method === "GET" && r.statusCode === 200 &&
+            d?.data && typeof d.data === "object" && !Array.isArray(d.data)) {
+          const fields = ["userId", "nickname", "userStatus", "registrationStage", "roleCode", "accessMode", "nextAction"];
+          const context = {};
+          for (const key of fields)
+            if (Object.prototype.hasOwnProperty.call(d.data, key)) context[key] = d.data[key];
+          d = { ...d, data: context };
+        }
         if (
           r.statusCode === 200 &&
           d &&
@@ -221,9 +234,7 @@ function request(
           resolve(d.data);
           return;
         }
-        const failure = protocol.failure(path, method, r.statusCode, d);
-        if (failure.outcome === "session-expired")
-          session.clear(owner, errors[failure.reason]);
+        const failure = handleFailure(path, method, r.statusCode, d, owner);
         reject(
           Object.assign(
             new Error(
@@ -243,4 +254,4 @@ function request(
     });
   });
 }
-module.exports = { request };
+module.exports = { request, handleFailure };

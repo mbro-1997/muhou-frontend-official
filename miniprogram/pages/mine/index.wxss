@@ -1,3 +1,4 @@
+@import "../../styles/mine.wxss";
 @import "../../navigation/root.wxss";
 
 .mine-page { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }

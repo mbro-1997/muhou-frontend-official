@@ -42,6 +42,7 @@ vm.runInNewContext(
       json: async () => current.body,
     }),
     require(name) {
+      name = name.replace(/\?responses$/, "");
       if (name === "../session/boundary")
         return {
           capture: () => 1,

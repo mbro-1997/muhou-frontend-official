@@ -19,6 +19,8 @@ for (const domain of ["realname", "student"]) {
       domain + "-material-v1",
       "front",
     );
+    await tick();
+    assert.equal(f.uploads.length, 1);
     f.session.replace("owner-B");
     f.uploads[0].success({
       statusCode: 200,

@@ -2,15 +2,28 @@ const activity = require("./activity");
 const session = require("./storage");
 const subscriptions = new WeakMap();
 
+const lifecycle = new Set([
+  "onLoad", "onShow", "onReady", "onHide", "onUnload", "onPullDownRefresh",
+  "onReachBottom", "onResize", "onTabItemTap", "onShareAppMessage", "onShareTimeline",
+  "onAddToFavorites", "onSaveExitState", "onRouteDone", "onSessionReset", "onAccessLost",
+]);
+
+function cloneData(value) {
+  if (Array.isArray(value)) return value.map(cloneData);
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneData(item)]));
+  return value;
+}
+
 // 公共页面边界：失效异步任务的catch/finally同样不能更新新会话页面。
-module.exports = function registerPage(options) {
-  const initial = Object.assign({ returnRefresh: false }, options.data);
+module.exports = function registerPage(options, route) {
+  const initial = cloneData({ returnRefresh: false, ...options.data });
   function watch(page) {
     if (subscriptions.has(page)) return;
     subscriptions.set(
       page,
       session.subscribe((message) => {
-        const reset = Object.assign({}, initial, { busy: false, message });
+        const reset = { ...cloneData(initial), busy: false, message };
         // 私有返回目标也随会话失效，不把旧对象带入新账号。
         reset.returnPath = "/pages/home/index";
         page._navigationQuery = {};
@@ -24,7 +37,7 @@ module.exports = function registerPage(options) {
   function deny(page, message) {
     page._presentedOwner = null;
     state.forget(page);
-    page.setData({ ...initial, busy: false, message: message || "" });
+    page.setData({ ...cloneData(initial), busy: false, message: message || "" });
     if (page.onSessionReset) page.onSessionReset();
   }
   const onLoad=options.onLoad,onShow=options.onShow,onHide=options.onHide,onScroll=options.onPageScroll;
@@ -71,7 +84,11 @@ module.exports = function registerPage(options) {
     }catch(e){if([401,403,404].includes(e.status))deny(this,e.message);this.setData({message:e.message,busy:false});}
   };
   options.onHide=function(...args){this._visibleVisit=null;this._navigationFirstShow=null;if(this.data.returnRefresh)this.setData({returnRefresh:false});state.save(this);return onHide&&onHide.apply(this,args);};
-  options.onPageScroll=function(e){this._navigationScroll=e.scrollTop;return onScroll&&onScroll.call(this,e);};
+  if (state.remembersScroll(route))
+    options.onPageScroll = function(event) {
+      this._navigationScroll = event.scrollTop;
+      return onScroll?.call(this, event);
+    };
   options.restoreNavigationState=function(){state.restore(this);};
   options.navigationBack=function(){guard.back(this);};
   options.navigationRetry=async function(){
@@ -86,12 +103,12 @@ module.exports = function registerPage(options) {
   };
   options.activity = activity.interaction;
   for (const [name, handler] of Object.entries(options)) {
-    if (typeof handler !== "function") continue;
+    if (typeof handler !== "function" || name === "onPageScroll") continue;
     options[name] = function (...args) {
       const page = this;
       if (name !== "onUnload") watch(page);
       const owner = session.capture();
-      if (!name.startsWith("on") && name !== "activity")
+      if (!lifecycle.has(name) && name !== "activity")
         activity.interaction(args[0]);
       // 方法仍绑定真实Page；仅本次调用的setData按发起代次隔离。
       const scoped = new Proxy(page, {

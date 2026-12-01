@@ -13,11 +13,11 @@ function key(image) {
   return cache.scope() + ":" + image.cacheKey;
 }
 function valid(image) {
-  return !!image && expires(image) > Date.now();
+  return !!image && (!!image.thumbnailUrl || expires(image) > Date.now());
 }
 // 有效旧URL优先；刷新业务数据不会无故更换同一对象的地址。
 function accept(image) {
-  if (!image || !image.cacheKey) return image;
+  if (!image || !image.cacheKey || image.thumbnailUrl) return image;
   const k = key(image),
     existing = images.get(k);
   const selected = valid(existing) ? existing : image;
@@ -30,9 +30,10 @@ function accept(image) {
 // 仅在加载/预览/图片错误时调用；同SKU续取合并，调用者控制一次错误重试。
 async function ensure(image, skuId, renew, failed = false, options = {}) {
   if (!image) return null;
+  if (image.thumbnailUrl) return image;
   const owner = session.capture();
-  if (failed && image.cacheKey) images.delete(key(image));
-  const current = failed ? image : accept(image);
+  if (failed && !options.scope && image.cacheKey) images.delete(key(image));
+  const current = failed || options.scope ? image : accept(image);
   if (!failed && valid(current)) return current;
   const pendingKey = cache.scope() + ":" + (options.scope || "sku:" + skuId);
   let request = pending.get(pendingKey);
@@ -44,7 +45,7 @@ async function ensure(image, skuId, renew, failed = false, options = {}) {
         const available = options.extract
           ? options.extract(result)
           : [result.prop.cover, ...result.details.images];
-        for (const candidate of available) if (candidate) accept(candidate);
+        if (!options.scope) available.forEach(accept);
         return available;
       })
       .finally(() => {
@@ -59,16 +60,16 @@ async function ensure(image, skuId, renew, failed = false, options = {}) {
   const replacement = available.find(
     (candidate) => candidate && candidate.cacheKey === image.cacheKey,
   );
-  return replacement ? accept(replacement) : null;
+  return options.scope ? replacement || null : accept(replacement) || null;
 }
 function clear() {
   images.clear();
   pending.clear();
 }
 session.subscribe(clear);
-/** 当前公开道具图片由业务后端读取，使用与列表相同的服务地址。 */
-function publicPropContentUrl(skuId, image) {
-  return require("../config/environment").baseUrl + "/api/public/props/" +
-    encodeURIComponent(skuId) + "/images/" + encodeURIComponent(image.cacheKey);
+// 只使用所属业务响应里的地址；旧响应可能只提供原图。
+function source(image, fullSize = false) {
+  if (!image) return "";
+  return (fullSize ? image.url : image.thumbnailUrl || image.url) || "";
 }
-module.exports = { accept, ensure, valid, clear, publicPropContentUrl };
+module.exports = { accept, ensure, valid, clear, source };

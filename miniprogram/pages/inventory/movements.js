@@ -123,4 +123,4 @@ require("../../session/page")({
       this.load();
     }
   },
-});
+}, "pages/inventory/movements");

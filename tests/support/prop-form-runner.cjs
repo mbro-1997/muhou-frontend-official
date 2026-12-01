@@ -6,7 +6,7 @@ async function runForm(input) {
   const cache = new Map(),
     calls = [],
     uploads = [];
-  let definition, sent;
+  let definition, sent, notice;
   function load(file) {
     file = path.resolve(base, file);
     if (cache.has(file)) return cache.get(file).exports;
@@ -14,12 +14,13 @@ async function runForm(input) {
     cache.set(file, module);
     vm.runInNewContext(fs.readFileSync(file, "utf8"), {
       module,
-      wx: { redirectTo() {} },
+      wx: { redirectTo() {}, showToast({title}) { notice = title; } },
       require(name) {
+        if (name.endsWith("/config/environment")) return { baseUrl: "https://fixture.invalid" };
+        if (name.endsWith("/session/storage"))
+          return { capture: () => ({generation: 0, token: "test"}), isCurrent: () => true, assertCurrent() {}, subscribe() {} };
         if (file.endsWith("/services/props.js")) {
           if (name === "./http") return {};
-          if (name === "../session/storage")
-            return { capture: () => 1, assertCurrent() {} };
           if (name === "./verification")
             return {
               upload: async (domain, local, purpose) => {
@@ -76,6 +77,7 @@ async function runForm(input) {
       assetType: input.assetType,
       rent: "100.00",
       deposit: "0.00",
+      packaging: String(input.fields.packagingFactorBps / 10000),
     });
   if (input.addImage)
     page.setData({
@@ -85,7 +87,7 @@ async function runForm(input) {
       ],
     });
   await page.submit();
-  if (!sent) throw Error(page.data.message || "No submission");
+  if (!sent) throw Error(notice || page.data.message || "No submission");
   return { sent, uploads, calls, displayFields: page.data.fields };
 }
 module.exports = { runForm };

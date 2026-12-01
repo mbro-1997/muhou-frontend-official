@@ -133,4 +133,4 @@ require('../../session/page')({
   records() {
     wx.navigateTo({ url: '/pages/coupons/records' });
   },
-});
+}, "pages/coupons/index");

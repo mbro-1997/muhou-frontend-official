@@ -3,6 +3,7 @@ import "element-plus/es/components/checkbox-group/style/css";
 import "element-plus/es/components/switch/style/css";
 import "element-plus/es/components/dialog/style/css";
 import "element-plus/es/components/date-picker/style/css";
+import "element-plus/es/components/message-box/style/css";
 import "./layouts/desktop.css";
 import { createApp } from "vue";
 import {

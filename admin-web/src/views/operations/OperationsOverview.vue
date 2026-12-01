@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import type { Dashboard } from "./administration-display";
 import DeskTable from '../../components/DeskTable.vue';
 import MetricStrip from "../../components/MetricStrip.vue";
 import DeskPanel from "../../components/DeskPanel.vue";
 import { displayTime } from "../verification/display-time";
 import { errorText } from "../../api/http";
 defineProps<{
-  data: Record<string, any> | null;
+  data: Dashboard | null;
   message: string;
   cases: boolean;
 }>();
@@ -16,6 +17,7 @@ const metrics = {
   waitingFactory: "等待工厂",
   dueToday: "今日到期",
 };
+const metricKeys = Object.keys(metrics) as (keyof typeof metrics)[];
 const states: Record<string, string> = {
   pending: "待处理",
   waiting_user: "等待用户",
@@ -50,8 +52,8 @@ const sourceStates: Record<string, string> = {
     <template v-if="data">
       <MetricStrip
         :items="
-          Object.entries(metrics).map(([key, label]) => ({
-            label,
+          metricKeys.map((key) => ({
+            label: metrics[key],
             value: data![key],
           }))
         " />

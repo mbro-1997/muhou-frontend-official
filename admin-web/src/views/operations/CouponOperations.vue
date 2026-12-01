@@ -2,7 +2,7 @@
 import { ElMessageBox } from "element-plus";
 import DeskFilters from "../../components/DeskFilters.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
-import { computed, ref, watch } from "vue";
+import { computed, ref, onMounted } from "vue";
 import DeskRegister from "../../components/DeskRegister.vue";
 import CouponReconciliation from "./CouponReconciliation.vue";
 import { useRoute } from "vue-router";
@@ -11,10 +11,11 @@ import { me, menus } from "../../session/state";
 import { navigationGroups } from "../../layouts/navigation";
 import { useSessionView } from "../../session/view";
 import { type Row, pages, labels, enums, columns, cell, show } from "./coupon-display";
-const route = useRoute(),
-  section = computed(() => route.path.split("/").pop() as keyof typeof pages);
-const config = computed(() => pages[section.value]),
-  endpoint = computed(() => "/api/admin/" + config.value.endpoint);
+const route = useRoute();
+const section = route.path.split("/").pop() as keyof typeof pages;
+const config = pages[section];
+if (!config) throw new Error("未配置优惠券页面 " + route.path);
+const endpoint = "/api/admin/" + config.endpoint;
 const relatedPages = computed(() =>
   navigationGroups(menus.value, me.value?.permissions || [])
     .flatMap((g) => g.items)
@@ -22,7 +23,7 @@ const relatedPages = computed(() =>
       (item) => item.routePath === "/operations/coupon-issue" || item.routePath === "/operations/activities"
     )
 );
-const writable = computed(() => me.value?.permissions.includes(config.value.managePermission) || false);
+const writable = computed(() => me.value?.permissions.includes(config.managePermission) || false);
 const rows = ref<Row[]>([]),
   selected = ref<Row | null>(null),
   form = ref<Row | null>(null),
@@ -35,7 +36,7 @@ const message = ref(""),
   busy = ref(false),
   query = ref("");
 const unresolved = ref<{ key: string; url: string; body: Row } | null>(null);
-const pendingKey = computed(() => "mj.couponConfig." + me.value?.userId + "." + section.value);
+const pendingKey = computed(() => "mj.couponConfig." + me.value?.userId + "." + section);
 function restore() {
   try {
     unresolved.value = JSON.parse(sessionStorage.getItem(pendingKey.value) || "null");
@@ -53,7 +54,7 @@ const view = useSessionView(() => {
 const dates = new Set(["validStartAt", "validEndAt", "startsAt", "endsAt"]),
   numbers = new Set(["validDays", "faceAmountFen", "discountRateBps", "thresholdRentAmountFen"]);
 const draft = (): Row =>
-  section.value === "templates"
+  section === "templates"
     ? {
         templateCode: "",
         templateName: "",
@@ -68,7 +69,7 @@ const draft = (): Row =>
         validStartAt: null,
         validEndAt: null,
       }
-    : section.value === "activities"
+    : section === "activities"
     ? {
         templateId: "",
         condition: "all_active",
@@ -95,16 +96,16 @@ const filterKey = computed(
       facts: "userId",
       batches: "requestId",
       coupons: "userId",
-    }[section.value])
+    }[section])
 );
 const filterOptions = computed(() =>
-  section.value === "activities"
+  section === "activities"
     ? Object.fromEntries(["draft", "active", "completed", "cancelled"].map((key) => [key, enums.status[key]]))
     : enums[filterKey.value]
 );
 const transitions = computed(() => {
   const s = selected.value?.status;
-  if (section.value === "templates")
+  if (section === "templates")
     return s === "draft"
       ? ["publish"]
       : s === "active"
@@ -112,9 +113,9 @@ const transitions = computed(() => {
       : s === "paused"
       ? ["resume", "end"]
       : [];
-  if (section.value === "activities")
+  if (section === "activities")
     return s === "draft" ? ["publish", "cancel"] : s === "active" ? ["cancel"] : [];
-  return section.value === "rewards" ? (s === "draft" ? ["activate"] : s === "active" ? ["end"] : []) : [];
+  return section === "rewards" ? (s === "draft" ? ["activate"] : s === "active" ? ["end"] : []) : [];
 });
 let round = 0;
 async function inspect(row: Row) {
@@ -126,9 +127,9 @@ async function inspect(row: Row) {
   message.value = "";
   try {
     const record =
-      section.value === "facts"
+      section === "facts"
         ? row
-        : await api<Row>(endpoint.value + "/" + encodeURIComponent(String(row.id)));
+        : await api<Row>(endpoint + "/" + encodeURIComponent(String(row.id)));
     if (token === round && view.current(owner)) selected.value = record;
   } catch (error) {
     if (token === round && view.current(owner)) message.value = requestErrorText(error, "详情读取失败");
@@ -142,7 +143,7 @@ async function load() {
   try {
     const q = new URLSearchParams({ page: String(page.value) });
     if (query.value) q.set(filterKey.value, query.value);
-    const r = await api<{ items: Row[]; total: string }>(endpoint.value + "?" + q);
+    const r = await api<{ items: Row[]; total: string }>(endpoint + "?" + q);
     if (token === round && view.current(owner)) {
       rows.value = r.items;
       total.value = r.total;
@@ -153,23 +154,13 @@ async function load() {
     if (token === round && view.current(owner)) fetching.value = false;
   }
 }
-watch(
-  section,
-  () => {
-    selected.value = null;
-    form.value = null;
-    total.value = "0";
-    restore();
-    query.value = "";
-    page.value = 1;
-    rows.value = [];
-    void load();
-  },
-  { immediate: true }
-);
+onMounted(() => {
+  restore();
+  void load();
+});
 function buildBody(): Row {
   const v = { ...form.value };
-  if (section.value === "templates") {
+  if (section === "templates") {
     v.factoryIds =
       v.applicableScopeType === "factory"
         ? scopeText.value
@@ -192,7 +183,7 @@ function buildBody(): Row {
     }
   }
   if (selected.value && !copying.value) {
-    if (section.value === "activities") v.version = selected.value.version!;
+    if (section === "activities") v.version = selected.value.version!;
     else v.snapshotToken = selected.value.snapshotToken!;
   }
   return v;
@@ -203,32 +194,32 @@ async function send(action?: string) {
     const row = form.value && copying.value ? null : selected.value;
     const suffix = row ? "/" + row.id + "/" + (action || "save") : "";
     const body = action
-      ? section.value === "activities"
+      ? section === "activities"
         ? { version: row!.version! }
         : { snapshotToken: row!.snapshotToken! }
       : buildBody();
     unresolved.value = {
       key: crypto.randomUUID(),
-      url: endpoint.value + suffix,
+      url: endpoint + suffix,
       body: body as Row,
     };
     sessionStorage.setItem(pendingKey.value, JSON.stringify(unresolved.value));
   }
   const op = unresolved.value,
     owner = view.capture(),
-    which = section.value;
+    which = section;
   busy.value = true;
   try {
     await refreshCsrf();
     const r = await api<Row>(op.url, "POST", op.body, true, op.key);
-    if (!view.current(owner) || section.value !== which) return;
+    if (!view.current(owner) || section !== which) return;
     selected.value = r;
     form.value = null;
     unresolved.value = null;
     sessionStorage.removeItem(pendingKey.value);
     await load();
   } catch (e) {
-    if (view.current(owner) && section.value === which) {
+    if (view.current(owner) && section === which) {
       message.value = requestErrorText(e, "结果待核对");
       if (e instanceof ApiError && e.outcome === "business-rejection") {
         unresolved.value = null;
@@ -253,7 +244,7 @@ async function confirmTransition(action: string) {
   const owner = view.capture();
   const label = actionName[action];
   try {
-    await ElMessageBox.confirm(`确认${label}当前${config.value.title}？`, `${label}${config.value.title}`, {
+    await ElMessageBox.confirm(`确认${label}当前${config.title}？`, `${label}${config.title}`, {
       confirmButtonText: `确认${label}`, cancelButtonText: "取消", type: "warning",
     });
   } catch { return; }
