@@ -158,3 +158,108 @@ test('leaving the expense page while it loads never restores an earlier supplier
   assert.equal(page.data.detail, null);
   assert.equal(page.data.legs.length, 0);
 });
+
+for (const [stage, endpoint] of [['outbound', 'outbound'], ['returnCheck', 'return-check']]) {
+  test(stage + ' scans a B label before asking for the checked total; cancel writes nothing', async () => {
+    const f = fixture('factory/fulfillment'), page = f.page;
+    await page.onLoad({ id, view: stage });
+    const row = { ...context().outbound.items[0], checkedQuantity: 1 };
+    page.setData({ actions: { set_quantity: true }, root: { version: 8 }, items: [row] });
+    f.wx.scanCode = opts => opts.success({ path: 'pages/props/scan/index?scene=' + id });
+    const scan = async (skuId) => {
+      const req = page.scan();
+      await tick();
+      const lookup = f.pending.at(-1);
+      assert.equal(lookup.args[0], '/api/me/prop-qr/resolve');
+      assert.equal(lookup.args[3].qrCode, id);
+      lookup.resolve({ targetType: 'SKU', skuId });
+      await req;
+    };
+    await scan('outside-order');
+    assert.equal(page.data.quantityDialog, null);
+    await scan(id);
+    assert.equal(page.data.quantityDialog.value, '1');
+    page.closeQuantity();
+    assert.equal(f.pending.length, 2);
+    await scan(id);
+    page.editCheckedQuantity({ detail: { value: '3' } });
+    await page.saveCheckedQuantity();
+    assert.equal(f.pending.length, 3);
+    page.editCheckedQuantity({ detail: { value: '2' } });
+    const save = page.saveCheckedQuantity();
+    await tick();
+    assert.equal(f.pending[3].args[0], '/api/me/factory-orders/' + id + '/' + endpoint + '/quantity');
+    assert.deepEqual({ ...f.pending[3].args[3] }, { itemId: id, quantity: 2, expectedVersion: 8 });
+    page.onHide();
+    f.pending[3].resolve({});
+    await save;
+  });
+}
+test('an SN on a mixed order still goes through the order scan command', async () => {
+  const f = fixture('factory/fulfillment'), page = f.page;
+  await page.onLoad({ id, view: 'outbound' });
+  page.setData({ actions: { scan: true, set_quantity: true }, root: { version: 4 },
+    items: [{ assetType: 'A_ASSET' }, { assetType: 'B_CONSUMABLE' }] });
+  f.wx.scanCode = o => o.success({ result: id });
+  const scan = page.scan();
+  await tick();
+  f.pending[0].resolve({ targetType: 'SN' });
+  await tick();
+  assert.equal(f.pending[1].args[0], '/api/me/factory-orders/' + id + '/outbound/scans');
+  assert.deepEqual({ ...f.pending[1].args[3] }, { expectedVersion: 4, code: id });
+  page.onHide();
+  f.pending[1].resolve({});
+  await scan;
+});
+
+for (const [type, stage] of [['SN', 'outbound'], ['SKU', 'outbound'], ['SKU', 'returnCheck']]) {
+  test(stage + ' retains ' + type + ' scan when camera result precedes guarded page show', async () => {
+    const f = fixture('factory/fulfillment'), page = f.page;
+    await page.onLoad({ id, view: stage });
+    page.setData({ actions: { scan: true, set_quantity: true }, root: { version: 4 },
+      items: context().outbound.items });
+    let scanned;
+    f.wx.scanCode = opts => { scanned = opts.success; };
+    const scan = page.scan();
+    page.onHide();
+    scanned({ result: id });
+    await tick();
+    const lookup = f.pending[0];
+    assert.equal(lookup.args[0], '/api/me/prop-qr/resolve');
+    lookup.resolve({ targetType: type, skuId: id });
+    await tick();
+    assert.ok(page.nativeOpen, 'keep the native result until the page returns');
+    await page.onShow();
+    await tick();
+    if (type === 'SN') {
+      assert.equal(f.pending[1].args[0], '/api/me/factory-orders/' + id + '/outbound/scans');
+      page.onHide();
+      f.pending[1].resolve({});
+    } else {
+      assert.equal(page.data.quantityDialog.itemId, id);
+      assert.equal(f.pending.length, 1);
+    }
+    await scan;
+  });
+}
+
+for (const leave of ['unload', 'switch account']) {
+  test('a resolved label waiting for page show is discarded on ' + leave, async () => {
+    const f = fixture('factory/fulfillment'), page = f.page;
+    await page.onLoad({ id, view: 'outbound' });
+    page.setData({ actions: { scan: true, set_quantity: true }, root: { version: 4 },
+      items: context().outbound.items });
+    f.wx.scanCode = opts => opts.success({ result: id });
+    const scan = page.scan();
+    page.onHide();
+    await tick();
+    f.pending[0].resolve({ targetType: 'SKU', skuId: id });
+    await tick();
+    if (leave === 'unload') page.onUnload();
+    else f.session.replace('other-factory');
+    await scan;
+    assert.equal(page.nativeOpen, null);
+    assert.equal(page.data.quantityDialog, null);
+    assert.equal(f.pending.length, 1);
+  });
+}

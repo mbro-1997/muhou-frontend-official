@@ -4,6 +4,7 @@
       <view class="pf-identity"><view class="pf-monogram" aria-hidden="true">{{monogram}}</view><view class="pf-name">{{factory.name}}</view></view>
       <view class="pf-business" wx:if="{{factory.mainBusiness}}"><view class="pf-caption">主营业务</view>{{factory.mainBusiness}}</view>
     </view>
+    <button class="pf-link" open-type="share">分享工厂主页</button>
     <view class="pf-section"><view class="pf-title">定制服务</view><view class="pf-copy">提交规格与数量，由工厂报价。定制为购买，成品归你所有。</view>
       <button class="pf-action" disabled="{{busy}}" bindtap="create">填写定制需求</button>
     </view>

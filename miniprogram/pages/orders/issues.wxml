@@ -11,24 +11,37 @@
     <button data-step="1" bindtap="changePage" disabled="{{busy || pending || page*15>=total}}">下一页</button>
   </view>
   <view wx:if="{{issueId && busy && !detail}}" class="blank"><mj-loading label="正在读取处理进度"/></view>
-  <view wx:if="{{detail}}" class="section">
-    <view class="heading">{{detail.statusText}}</view><view>{{detail.summary}}</view>
-    <view class="muted">订单 {{detail.orderNo}} · {{detail.factoryName}}</view>
-    <view wx:if="{{detail.supplementRequest}}" class="notice">平台补证要求　{{detail.supplementRequest}}</view>
-    <block wx:if="{{detail.plan}}">
+  <block wx:if="{{detail}}">
+    <view class="section issue-head">
+      <view class="heading">{{detail.status==='waiting_evidence'?'客服需要补充材料':detail.plan?'问题处理结果':detail.status==='submitted'?'等待客服介入':'问题处理进度'}}</view>
+      <text class="badge">{{detail.statusText}}</text>
+      <view class="muted">订单 {{detail.orderNo}} · {{detail.factoryName}}</view>
+    </view>
+    <view class="section">
+      <view class="heading">问题摘要</view><view>{{detail.summary}}</view>
+      <view class="row"><text>处理诉求</text><text>{{detail.effect==='paused'?'暂停履约，申请客服介入':'继续履约，请客服跟进'}}</text></view>
+      <view class="row"><text>上报时间</text><text>{{detail.createdText}}</text></view>
+      <view class="row"><text>随单证据</text><text>{{detail.evidenceIds.length}} 张</text></view>
+    </view>
+    <view wx:if="{{detail.supplementRequest}}" class="section"><view class="heading">客服说明</view>{{detail.supplementRequest}}</view>
+    <view wx:if="{{detail.plan}}" class="section">
       <view class="heading">{{detail.plan.direction==='terminate'?'终止履约方案':'继续履约方案'}}</view>
       <view>{{detail.plan.solutionSummary}}</view>
-      <view wx:if="{{detail.plan.recovery}}">回收安排　{{detail.plan.recovery}}</view>
-      <view wx:if="{{detail.plan.freightResponsibility}}">运费责任　{{detail.plan.freightResponsibility}}</view>
-      <view wx:for="{{detail.refunds}}" wx:key="refundId">¥{{item.amount}} · {{item.label}}</view>
-    </block>
-    <block wx:if="{{detail.canSupplement || pending}}">
+      <view wx:if="{{detail.plan.recovery}}" class="row"><text>回收安排</text><text>{{detail.plan.recovery}}</text></view>
+      <view wx:if="{{detail.plan.freightResponsibility}}" class="row"><text>运费责任</text><text>{{detail.plan.freightResponsibility}}</text></view>
+      <view wx:for="{{detail.refunds}}" wx:key="refundId" class="row"><text>{{item.label}}</text><text>¥{{item.amount}}</text></view>
+    </view>
+    <view wx:if="{{detail.canSupplement || pending}}" class="section">
+      <view class="heading">补充说明与照片</view>
       <textarea id="field-summary" adjust-position="{{false}}" value="{{summary}}" bindinput="edit" maxlength="1000" placeholder="填写补充说明" disabled="{{busy || pending}}"/>
       <view class="mj-photo-drafts" wx:if="{{photos.length}}"><view wx:for="{{photos}}" wx:key="id" class="mj-photo-frame"><image src="{{item.src}}" mode="aspectFill"/><photo-remove disabled="{{busy || pending}}" identity="{{item.id}}" data-id="{{item.id}}" bindremove="removeDraftPhoto"/></view></view>
       <button bindtap="attach" disabled="{{busy || pending}}">添加照片{{photos.length?'（已选 '+photos.length+' 张）':''}}</button>
-      <button bindtap="submit" disabled="{{busy || (!pending && !summary)}}">{{pending?'恢复原操作':'提交补充材料'}}</button>
-    </block>
-  </view>
-<navigator wx:if="{{detail.id}}" class="service-entry" url="/pages/service/index?type=order_issue&id={{detail.id}}">咨询此订单问题 ›</navigator>
-<navigator wx:elif="{{orderId && !issueId}}" class="service-entry" url="/pages/service/index?type=rental_order&id={{orderId}}">咨询平台客服 ›</navigator>
+    </view>
+    <view class="footer">
+      <navigator class="issue-service" url="/pages/service/index?type=order_issue&id={{detail.id}}">联系客服</navigator>
+      <button wx:if="{{detail.canSupplement || pending}}" class="primary" bindtap="submit" disabled="{{busy || (!pending && !summary)}}">{{pending?'恢复原操作':'提交补证'}}</button>
+      <button wx:else bindtap="navigationBack">返回</button>
+    </view>
+  </block>
+  <navigator wx:if="{{orderId && !issueId}}" class="service-entry" url="/pages/service/index?type=rental_order&id={{orderId}}">咨询平台客服 ›</navigator>
 </view>

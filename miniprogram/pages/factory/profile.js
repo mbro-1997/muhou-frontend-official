@@ -16,6 +16,17 @@ require("../../session/page")({
       this.setData({ busy: false });
     }
   },
+  async promotion() {
+    if(this.data.loadingCode)return;
+    this.setData({loadingCode:true,message:""});
+    const session=require("../../session/storage"), owner=session.capture();
+    try {
+      const code=await api.request("factory-wechat-account/store-code","POST");
+      if(session.isCurrent(owner))wx.previewImage({current:code.imageUrl, urls:[code.imageUrl]});
+    } catch(error) {
+      this.setData({message:error.reason==="QR_GENERATION_UNAVAILABLE" ? "正式店铺码暂时无法生成，请稍后重试。" : error.message});
+    } finally {this.setData({loadingCode:false});}
+  },
   toggleCases() { this.setData({casesOpen:!this.data.casesOpen}); },
   async photos() {
     try {

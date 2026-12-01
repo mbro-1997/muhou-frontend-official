@@ -5,3 +5,5 @@
 .message { margin-top: 8px; color: #9d3c24; font-size: 13px; }
 
 .arrow { width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+
+.sim-actions { margin-top: 8px; }

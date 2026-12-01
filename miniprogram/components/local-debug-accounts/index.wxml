@@ -3,5 +3,7 @@
     <button disabled="{{busy}}" data-role="demander" bindtap="choose" aria-label="选择租赁方测试账号">租赁方测试账号<view class="arrow" aria-hidden="true"/></button>
     <button disabled="{{busy}}" data-role="supplier" bindtap="choose" aria-label="选择工厂测试账号">工厂测试账号<view class="arrow" aria-hidden="true"/></button>
   </view>
+  <view wx:if="{{simulation}}" class="actions sim-actions"><button disabled="{{busy}}" bindtap="create">创建新用户</button><button disabled="{{busy}}" bindtap="loadUsers">选择已创建用户</button></view>
+  <view wx:if="{{selecting}}"><scroll-view scroll-y style="max-height:240px"><button wx:for="{{users}}" wx:key="userId" data-id="{{item.userId}}" disabled="{{busy}}" bindtap="resume">{{item.label}}</button></scroll-view><button bindtap="closeUsers">收起</button></view>
   <view wx:if="{{message}}" class="message">{{message}}</view>
 </view>

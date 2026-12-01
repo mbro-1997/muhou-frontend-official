@@ -8,16 +8,20 @@ function decode(value) {
   return s;
 }
 
+function scannedCode(result) {
+  const raw = result.path || result.result || "";
+  const match = /^\/?pages\/props\/scan\/index\?scene=([^&]+)$/.exec(raw);
+  return decode(match ? match[1] : raw);
+}
+
 function scanPropCode(onCode) {
   const owner = session.capture();
   wx.scanCode({
     onlyFromCamera: false,
     success(result) {
       if (!session.isCurrent(owner)) return;
-      const raw = result.path || result.result || "";
-      const match = /^\/?pages\/props\/scan\/index\?scene=([^&]+)$/.exec(raw);
       let code;
-      try { code = decode(match ? match[1] : raw); }
+      try { code = scannedCode(result); }
       catch { hint("不是平台道具码，请重新扫描"); return; }
       onCode(code);
     },
@@ -30,4 +34,4 @@ function scanPropCode(onCode) {
 function openScanner() {
   scanPropCode(code => wx.navigateTo({ url: "/pages/props/scan/index?code=" + code }));
 }
-module.exports = { decode, scanPropCode, openScanner };
+module.exports = { decode, scannedCode, scanPropCode, openScanner };

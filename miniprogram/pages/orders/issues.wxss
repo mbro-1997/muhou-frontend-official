@@ -1,2 +1,8 @@
 @import "../../styles/trading.wxss";
 @import "../../styles/surfaces.wxss";
+
+.issue-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px; }
+.issue-head .muted { grid-column:1/-1; }
+.issue-service { display:flex; align-items:center; justify-content:center; flex:1; min-height:44px; border-radius:var(--mj-control); background:var(--mj-soft); }
+.trade .row > text { min-width:0; overflow-wrap:anywhere; }
+.trade .row > text:first-child { flex:none; }

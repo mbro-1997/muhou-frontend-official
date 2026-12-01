@@ -1,10 +1,32 @@
+<template name="expense-summary">
+    <view class="panel">
+      <view class="heading">{{detail.row.status==='approved'?'核定结果':(detail.row.status==='submitted' || detail.row.status==='reviewing')?'申报摘要':'往返核销汇总'}}</view>
+      <view wx:for="{{legs}}" wx:key="label" class="row"><text>{{item.label}}{{detail.row.status==='approved'?'核准':'申报'}}</text><text>¥{{detail.row.status==='approved'?item.approved:item.total}}</text></view>
+      <view class="row"><text>往返申报合计</text><text>¥{{detail.declared}}</text></view>
+      <block wx:if="{{detail.row.status==='approved'}}">
+        <view class="row"><text>往返核准总额</text><text>¥{{detail.approved}}</text></view>
+        <view class="row"><text>线上应结运费</text><text>¥{{detail.online}}</text></view>
+        <view class="row"><text>核准应退余额</text><text>¥{{detail.refund}}</text></view>
+      </block>
+      <view class="row"><text>超预算记录</text><text>¥{{detail.over}}</text></view>
+      <view class="muted">超出暂收池的部分不向用户补缴。</view>
+    </view>
+</template>
 <view class="fulfill">
   <view wx:if="{{message}}" class="alert">{{message}}<button bindtap="load" disabled="{{busy}}">刷新</button></view>
   <button wx:if="{{pending}}" bindtap="recover" disabled="{{busy}}">查询原操作</button>
   <view wx:if="{{!detail && !message}}" class="panel"><mj-loading wx:if="{{busy && !returnRefresh}}" label="正在读取核销信息"/><text wx:else>暂无可查看的运费申报</text></view>
   <block wx:if="{{detail}}">
-    <view class="panel hero"><view class="heading"><text>{{detail.factory}}</text><text class="tag">{{detail.status}}</text></view><view class="muted">订单 {{detail.number}} · 往返统一核销</view><view class="row"><text>运费暂收池</text><text>¥{{detail.pool}}</text></view><view wx:if="{{detail.row.reviewReason}}" class="notice">审核说明 · {{detail.row.reviewReason}}</view></view>
-    <view wx:for="{{legs}}" wx:key="transportLegId" wx:for-index="li" wx:for-item="leg" class="panel leg-form"><navigator wx:if="{{leg.transportLegId}}" url="/pages/service/index?type=transport_order&id={{leg.transportLegId}}">咨询此运输段 ›</navigator>
+    <view class="panel hero">
+      <view class="heading"><text>{{detail.row.status==='approved'?'往返费用已核准':detail.row.status==='returned'?'请补充费用凭证':(detail.row.status==='reviewing' || detail.row.status==='submitted')?'等待平台审核':detail.factory}}</text><text class="tag">{{detail.status}}</text></view>
+      <view class="muted">订单 {{detail.number}} · 去程与回程统一核销</view>
+      <view class="row"><text>运费暂收池</text><text>¥{{detail.pool}}</text></view>
+      <view wx:if="{{detail.outboundService}}" class="row"><text>去程服务</text><text>{{detail.outboundService}}</text></view>
+      <view wx:if="{{detail.returnService}}" class="row"><text>回程服务</text><text>{{detail.returnService}}</text></view>
+    </view>
+    <view wx:if="{{detail.row.reviewReason}}" class="panel"><view class="heading">{{detail.row.status==='returned'?'退回原因':'审核说明'}}</view>{{detail.row.reviewReason}}</view>
+    <block wx:if="{{!writable}}"><template is="expense-summary" data="{{detail, legs}}"/></block>
+    <view wx:for="{{legs}}" wx:key="transportLegId" wx:for-index="li" wx:for-item="leg" class="panel leg-form">
       <view class="heading"><text>{{leg.label}}费用</text><text class="tag">{{leg.chargeLabel}}</text></view>
       <block wx:if="{{leg.chargeMode==='freight_pool'}}">
         <dict-select wx:if="{{writable}}" value="{{leg.sourceIndex}}" range="{{sourceNames}}" data-leg="{{li}}" bindchange="source" display="{{leg.sourceLabel}}" quiet="{{returnRefresh}}"/><view wx:else>{{leg.sourceLabel}}</view>
@@ -31,9 +53,10 @@
         </view>
         <view class="pickers" wx:if="{{writable && detail.row.status==='draft'}}"><button bindtap="attach" data-leg="{{li}}" data-scene="carrier_order" disabled="{{busy || pending}}">＋ 价格凭证</button><button bindtap="attach" data-leg="{{li}}" data-scene="extra_fee" disabled="{{busy || pending}}">＋ 附加费凭证</button></view>
       </block><view wx:else class="muted">本段无需平台核销</view><view class="row"><text>{{leg.label}}已保存申报额</text><text>¥{{leg.total}}</text></view>
+      <navigator wx:if="{{leg.transportLegId}}" url="/pages/service/index?type=transport_order&id={{leg.transportLegId}}">咨询此运输段 ›</navigator>
     </view>
     <button wx:if="{{moreEvidence}}" bindtap="morePhotos" disabled="{{busy}}">查看更多凭证</button>
-    <view class="panel"><view class="heading">往返核销汇总</view><view class="row"><text>已保存申报合计</text><text>¥{{detail.declared}}</text></view><view class="row"><text>超预算记录</text><text>¥{{detail.over}}</text></view><view wx:if="{{detail.row.status==='approved'}}"><view class="row"><text>线上应结运费</text><text>¥{{detail.online}}</text></view><view class="row"><text>核准应退余额</text><text>¥{{detail.refund}}</text></view></view><view class="notice">超预算仅作内部记录，用户无需补缴。</view></view>
+    <block wx:if="{{writable}}"><template is="expense-summary" data="{{detail, legs}}"/></block>
     <view wx:if="{{history.length}}" class="panel"><view class="heading">申报历史</view><button wx:for="{{history}}" wx:key="id" data-id="{{item.id}}" bindtap="prior">第 {{item.statementVersion}} 版 · {{item.label}} ›</button><button wx:if="{{moreHistory}}" bindtap="moreHistory">加载更多</button></view>
     <view class="foot"><button wx:if="{{writable}}" bindtap="save" disabled="{{busy || pending}}">{{revise?'保存新版本':'暂存'}}</button><button wx:if="{{canSubmit}}" class="primary" bindtap="submit" disabled="{{busy || pending}}">提交核销</button><button wx:if="{{!writable}}" bindtap="navigationBack">返回订单</button></view>
   </block>

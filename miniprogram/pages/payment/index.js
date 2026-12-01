@@ -58,7 +58,7 @@ require('../../session/page')({
       } else this.setData({ outstandingCompensation: false });
       const launch = api.launches.get(this.data.id);
       api.launches.delete(this.data.id);
-      if (launch && detail.canContinuePay) {
+      if (launch && launch.paySign !== "SIMULATED_NO_SIGNATURE" && detail.canContinuePay) {
         await api.nativePayment(launch, current);
         if (!current()) return;
       }

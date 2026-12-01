@@ -1,13 +1,19 @@
+<page-meta page-style="{{chooser ? 'overflow:hidden' : ''}}"/>
+<template name="documentPhoto">
+  <view class="doc-tile" id="field-{{name}}">
+    <button wx:if="{{src}}" class="doc-preview" aria-label="预览{{label}}" bindtap="previewDocument" data-name="{{name}}">
+      <image class="doc-thumb" src="{{src}}" mode="aspectFit"/>
+    </button>
+    <button wx:else class="doc-empty" bindtap="photo" data-name="{{name}}" disabled="{{locked}}" aria-label="上传{{label}}">
+      <view class="doc-plus"></view><text>{{progress ? '正在上传…' : emptyLabel}}</text>
+    </button>
+    <view wx:if="{{src}}" class="doc-caption"><text>{{label}}</text><button class="doc-change" bindtap="photo" data-name="{{name}}" disabled="{{locked}}">{{progress ? '上传中…' : '更换'}}</button></view>
+    <text wx:if="{{error}}" class="doc-error">{{error}}</text>
+  </view>
+</template>
 <view class="merchant">
   <view wx:if="{{message}}" class="notice">{{message}}</view>
-  <view wx:if="{{chooser}}" class="sheet">
-    <view class="topline"><text class="title">选择{{fieldLabels[chooser]}}</text><button class="link" bindtap="closeChooser">取消</button></view>
-    <input class="field" placeholder="按名称搜索" value="{{search}}" bindinput="searchOptions"/>
-    <text wx:if="{{optionCount > 60}}" class="sub">共 {{optionCount}} 项，输入名称可缩小范围</text>
-    <text wx:if="{{!optionCount}}" class="sub">没有匹配项，请核对名称或地区</text>
-    <scroll-view scroll-y class="options"><button wx:for="{{options}}" wx:key="code" data-index="{{index}}" bindtap="chooseOption" class="option">{{item.name}}</button></scroll-view>
-  </view>
-  <block wx:elif="{{screen === 'unknown'}}">
+  <block wx:if="{{screen === 'unknown'}}">
     <view class="hero"><text class="over">微信平台收付通</text><text class="headline">查询原申请</text><text>恢复连接后，可在这里查看微信的受理结果。</text></view>
     <button class="primary" disabled="{{busy}}" bindtap="load">查询原申请结果</button>
   </block>
@@ -21,7 +27,8 @@
         <text wx:elif="{{detail.accountStatus === 'frozen'}}">请联系幕间核查微信返回的限制。</text>
         <text wx:elif="{{detail.accountStatus === 'closed'}}">本次申请已结束，可重新发起申请。</text>
         <text wx:elif="{{detail.accountStatus === 'rejected'}}">请按微信意见补齐资料，再提交原申请。</text>
-        <text wx:elif="{{progress.state === 'NEED_SIGN'}}">请本次申请登记的管理员用本人实名微信扫码。</text>
+        <text wx:elif="{{progress.state === 'NEED_SIGN' && progress.signUrl !== '/api/me/simulation/merchant-action'}}">请本次申请登记的管理员用本人实名微信扫码。</text>
+        <text wx:elif="{{progress.state === 'NEED_SIGN'}}">请在本页确认签约。</text>
         <text wx:elif="{{progress.state === 'ACCOUNT_NEED_VERIFY'}}">请按本次返回的指引完成账户验证。</text>
         <text wx:else>微信正在办理，可随时回到这里查看进度。</text>
       </view>
@@ -33,7 +40,7 @@
         <view wx:if="{{detail.lastSyncedAtText}}" class="row"><text>最近同步</text><text>{{detail.lastSyncedAtText}}</text></view>
       </view>
       <block wx:else>
-        <view wx:if="{{progress.legalValidationUrl}}" class="card"><text class="title">法人身份验证</text><text class="sub">请营业执照登记的法定代表人使用本人微信扫码。</text><button class="secondary" data-kind="legal" bindtap="showCode">查看法人验证二维码</button></view>
+        <view wx:if="{{progress.legalValidationUrl}}" class="card"><text class="title">法人身份验证</text><text wx:if="{{progress.legalValidationUrl !== '/api/me/simulation/merchant-action'}}" class="sub">请营业执照登记的法定代表人使用本人微信扫码。</text><button class="secondary" data-kind="legal" bindtap="showCode">{{progress.legalValidationUrl === '/api/me/simulation/merchant-action' ? '确认验证' : '查看法人验证二维码'}}</button></view>
         <view wx:if="{{progress.remittance}}" class="card">
           <text class="title">对公账户汇款验证</text>
           <text wx:if="{{progress.expired}}" class="notice">原指引已截止或截止时间无法确认，请先刷新。</text>
@@ -46,7 +53,7 @@
           <view class="row"><text>收款户名</text><text>{{progress.remittance.recipientName}}</text></view><view class="row"><text>收款账号</text><text selectable>{{progress.remittance.recipientAccount}}</text></view>
           <view class="row"><text>收款银行</text><text>{{progress.remittance.recipientBank}}</text></view><view class="row"><text>收款地区</text><text>{{progress.remittance.city}}</text></view></block></block>
         </view>
-        <view wx:if="{{progress.signUrl}}" class="card"><text class="title">签署微信支付协议</text><text class="sub">由本次进件登记的本厂管理员扫码办理。</text><button class="secondary" data-kind="sign" bindtap="showCode">查看签约二维码</button></view>
+        <view wx:if="{{progress.signUrl}}" class="card"><text class="title">签署微信支付协议</text><text wx:if="{{progress.signUrl !== '/api/me/simulation/merchant-action'}}" class="sub">由本次进件登记的本厂管理员扫码办理。</text><button class="secondary" data-kind="sign" bindtap="showCode">{{progress.signUrl === '/api/me/simulation/merchant-action' ? '确认签约' : '查看签约二维码'}}</button></view>
         <view wx:if="{{progress.issues.length}}" class="card"><text class="title">微信审核意见</text>
           <view wx:for="{{progress.issues}}" wx:key="key" class="issue"><text>{{item.reason}}</text><button wx:if="{{detail.accountStatus === 'rejected'}}" class="link" data-target="{{item.target}}" bindtap="begin" disabled="{{busy}}">修改对应资料</button></view>
         </view>
@@ -75,7 +82,7 @@
       <view class="card"><text class="title">营业执照</text>
         <label id="field-companyName">登记名称<input class="field" value="{{draft.companyName}}" data-name="companyName" bindinput="edit" maxlength="128" placeholder="按营业执照填写公司全称"/></label>
         <label id="field-registeredAddress">注册地址<input class="field" value="{{draft.registeredAddress}}" data-name="registeredAddress" bindinput="edit" maxlength="255" placeholder="按营业执照核对"/></label>
-        <button class="upload" id="field-license" data-name="license" disabled="{{photoBusy || !form.channelConfigured}}" bindtap="photo">{{photos.license?'营业执照已上传 · 更换':(form.hasLicense?'使用入驻营业执照 · 可更换':'上传营业执照')}}</button>
+        <view class="doc-license"><template is="documentPhoto" data="{{name:'license', label:'营业执照', src:thumbnails.license, emptyLabel:form.hasLicense?'更换入驻营业执照':'上传营业执照', locked:photoBusy || !form.channelConfigured, progress:uploading==='license', error:photoErrorField==='license'?photoError:''}}"/></view>
       </view>
       <view class="card" id="field-signerRole"><text class="title">本次由谁签约</text><radio-group bindchange="changeRole"><label class="check"><radio value="legal" checked="{{draft.signerRole==='legal'}}"/>法定代表人本人</label><label class="check"><radio value="agent" checked="{{draft.signerRole==='agent'}}"/>公司授权的经办人</label></radio-group>
         <label id="field-phone">签约人实名手机号<input class="field" type="number" maxlength="11" value="{{draft.phone}}" data-name="phone" bindinput="edit"/></label>
@@ -85,7 +92,11 @@
           <text class="title">{{item.title}}身份证</text>
           <label id="field-{{item.name}}">姓名<input class="field" value="{{draft[item.name]}}" data-name="{{item.name}}" bindinput="edit" maxlength="100"/></label>
           <label id="field-{{item.number}}">身份证号码<input class="field" type="idcard" value="{{draft[item.number]}}" maxlength="18" data-name="{{item.number}}" bindinput="edit"/></label>
-          <view class="pair"><button class="upload" id="field-{{item.front}}" data-name="{{item.front}}" bindtap="photo" disabled="{{photoBusy || !form.channelConfigured}}">{{photos[item.front]?'已上传 · 更换人像面':'上传人像面'}}</button><button class="upload" id="field-{{item.back}}" data-name="{{item.back}}" bindtap="photo" disabled="{{photoBusy || !form.channelConfigured}}">{{photos[item.back]?'已上传 · 更换国徽面':'上传国徽面'}}</button></view>
+          <view class="doc-pair">
+            <block wx:for="{{item.sides}}" wx:for-item="side" wx:key="key">
+              <template is="documentPhoto" data="{{name:side.key, label:side.label, src:thumbnails[side.key], emptyLabel:'上传'+side.label, locked:photoBusy || !form.channelConfigured, progress:uploading===side.key, error:photoErrorField===side.key?photoError:''}}"/>
+            </block>
+          </view>
           <label id="field-{{item.begin}}">有效期起始日<picker mode="date" start="1900-01-01" value="{{draft[item.begin]}}" data-name="{{item.begin}}" bindchange="edit" class="field">{{draft[item.begin] || '选择日期'}}</picker></label>
           <label id="field-{{item.end}}">有效期截止日<picker mode="date" end="2199-12-31" disabled="{{draft[item.end]==='长期'}}" value="{{draft[item.end]==='长期'?'':draft[item.end]}}" data-name="{{item.end}}" bindchange="edit" class="field">{{draft[item.end] || '选择日期'}}</picker></label>
           <checkbox-group data-name="{{item.end}}" bindchange="longTerm"><label class="check"><checkbox value="long" checked="{{draft[item.end]==='长期'}}"/>长期有效</label></checkbox-group>
@@ -93,14 +104,16 @@
       </block>
       <view class="card"><text class="title">对公结算账户</text>
         <view class="row"><text>开户户名</text><text>{{draft.companyName || '与执照登记名称一致'}}</text></view>
-        <button class="select" id="field-bank" disabled="{{!form.channelConfigured}}" data-level="bank" bindtap="openChooser">开户银行 <text>{{selection.bank.name || '请选择'}} ›</text></button>
-        <block wx:if="{{selection.bank.needBankBranch}}"><button class="select" data-level="province" bindtap="openChooser">开户省份 <text>{{selection.province.name || '请选择'}} ›</text></button>
-        <button wx:if="{{selection.province}}" class="select" data-level="city" bindtap="openChooser">开户城市 <text>{{selection.city.name || '请选择'}} ›</text></button>
-        <button wx:if="{{selection.city}}" class="select" id="field-branch" data-level="branch" bindtap="openChooser">开户支行 <text>{{selection.branch.name || '请选择'}} ›</text></button></block>
+        <button class="bank-field" id="field-bank" disabled="{{!form.channelConfigured}}" data-level="bank" bindtap="openChooser">
+          <text class="bank-label">开户银行</text><text class="bank-value {{!selection.bank?'muted':''}}">{{selection.bank.name || '选择银行'}}</text><view class="chevron"></view>
+        </button>
+        <button wx:if="{{selection.bank.needBankBranch}}" class="bank-field" id="field-branch" data-level="branch" bindtap="openChooser">
+          <text class="bank-label">开户支行</text><text class="bank-value {{!selection.branch?'muted':''}}">{{selection.branch.name || '选择支行'}}</text><view class="chevron"></view>
+        </button>
         <label id="field-accountNumber">对公银行账号<input class="field" type="number" maxlength="128" value="{{draft.accountNumber}}" data-name="accountNumber" bindinput="edit"/></label>
       </view>
       <view class="card"><text class="title">经营信息</text><label id="field-shortName">商户简称<input class="field" data-name="shortName" bindinput="edit" maxlength="64" value="{{draft.shortName}}" placeholder="买家付款时看到的名称"/></label>
-        <label id="field-storeUrl">店铺主页链接<input class="field" data-name="storeUrl" bindinput="edit" maxlength="1024" value="{{draft.storeUrl}}" placeholder="可直接访问本厂店铺的链接"/></label>
+        <text class="sub">本厂店铺码由幕间自动提供给微信支付。</text>
         <text class="sub">证件和对公账号经幕间中转至微信支付。驳回后需重新填写敏感资料。</text></view>
       <button class="primary" bindtap="review" disabled="{{busy || photoBusy || !form.channelConfigured}}">下一步 · 核对申请</button>
     </block>
@@ -110,5 +123,27 @@
     </block>
     <button class="secondary" bindtap="back" disabled="{{busy || photoBusy}}">{{screen==='review'?'返回修改':'返回'}}</button>
   </block>
+  <view wx:if="{{chooser}}" class="directory-layer">
+    <view class="directory-scrim" bindtap="closeChooser"></view>
+    <view class="directory-panel">
+      <view class="directory-head">
+        <text class="directory-title">{{chooser==='bank'?'选择开户银行':(chooser==='province'?'选择开户省份':(chooser==='city'?'选择开户城市':'选择开户支行'))}}</text>
+        <button class="directory-cancel" bindtap="closeChooser">取消</button>
+      </view>
+      <view wx:if="{{chooser==='city' || chooser==='branch'}}" class="directory-context">
+        <text>{{staged.province.name}}{{chooser==='branch' && staged.province.name!==staged.city.name?' / '+staged.city.name:''}}</text>
+        <button class="directory-back" bindtap="backDirectory">{{chooser==='branch'?'更换城市':'更换省份'}}</button>
+      </view>
+      <input class="directory-search" disabled="{{directoryLoading || !!directoryError}}" placeholder="搜索{{fieldLabels[chooser]}}名称" value="{{search}}" bindinput="searchOptions"/>
+      <scroll-view scroll-y class="directory-list" scroll-top="{{listTop}}" bindscrolltolower="moreOptions">
+        <view wx:if="{{directoryLoading}}" class="directory-state">正在读取…</view>
+        <view wx:elif="{{directoryError}}" class="directory-state">{{directoryError}}<button class="directory-back" bindtap="retryDirectory">重新加载</button></view>
+        <view wx:elif="{{!optionCount}}" class="directory-state">{{search?'没有匹配项，请换个名称搜索':'当前没有可选项'}}</view>
+        <button wx:for="{{options}}" wx:key="code" data-index="{{index}}" bindtap="chooseOption" class="directory-option">
+          <text>{{item.name}}</text><view wx:if="{{staged[chooser].code===item.code}}" class="checkmark"></view>
+        </button>
+      </scroll-view>
+    </view>
+  </view>
   <view wx:if="{{qr}}" class="overlay"><view class="qr-card"><text class="title">{{qrTitle}}</text><image src="{{qr}}" mode="aspectFit" class="qr"/><button class="secondary" bindtap="closeCode">关闭二维码</button></view></view>
 </view>

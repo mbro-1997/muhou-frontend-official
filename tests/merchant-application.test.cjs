@@ -15,7 +15,6 @@ function sample(h, role = 'legal') {
     ...service.newDraft(form),
     companyName: '示例有限公司',
     registeredAddress: '示例地址',
-    storeUrl: 'https://example.invalid/store',
     signerRole: role,
     legalName: '示例法人',
     legalNumber: '110000200001010010',
@@ -186,4 +185,75 @@ test('remittance deadline, rejection location and QR use returned values', () =>
     /^data:image\/svg\+xml;base64,/
   );
   assert.throws(() => svc.qrImage('https://example.invalid'), /刷新/);
+});
+
+test('scan and shared card open the same public store without a token', async()=>{
+  const id="10000000000000000000000000000000";
+  for(const query of [{scene:id},{id}]){
+    const h=fixture('custom/factory');h.storage.clear();
+    await h.page.onLoad(query);
+    const read=h.page.refresh();
+    assert.equal(h.pending[0].args[0],'/api/public/factories/'+id);
+    assert.equal(h.pending[0].args[5].anonymous,true);
+    h.pending[0].resolve({id,name:'样例工厂',mainBusiness:'布景'});await read;
+    assert.equal(h.page.onShareAppMessage().path,'/pages/custom/factory?id='+id);
+    assert.equal(h.load('navigation/guard.js').protectedRoute('pages/custom/form'),true);
+    assert.equal(h.load('navigation/guard.js').protectedRoute('pages/custom/factory'),false);
+  }
+});
+test('factory promotion previews the returned image and ignores duplicate taps',async()=>{
+  const h=fixture('factory/profile');let shown;
+  h.wx.previewImage=options=>{shown=options.urls;};
+  const first=h.page.promotion();await h.page.promotion();
+  assert.equal(h.pending.length,1);
+  assert.equal(h.pending[0].args[0],'/api/me/factory-wechat-account/store-code');
+  h.pending[0].resolve({factoryId:'f',imageUrl:'https://example.invalid/store.png'});await first;
+  assert.equal(shown[0],'https://example.invalid/store.png');
+});
+
+test('branch chooser uses city for lookup, commits on branch selection, cancels without changing the form', async()=>{
+  const h=fixture('factory/merchant'), p=h.page;
+  const branchEvent={currentTarget:{dataset:{level:'branch'}}}, first={currentTarget:{dataset:{index:0}}};
+  p.setData({...sample(h), selection:{bank:{code:'10',name:'示例银行',needBankBranch:true}}});
+  const provinces=p.openChooser(branchEvent);
+  assert.ok(h.pending[0].args[0].endsWith('/provinces'));
+  h.pending[0].resolve([{code:'p',name:'示例省'}]); await provinces;
+  const cities=p.chooseOption(first);
+  assert.ok(h.pending[1].args[0].endsWith('/cities?provinceCode=p'));
+  h.pending[1].resolve([{code:'c',name:'示例市'}]);await cities;
+  const branches=p.chooseOption(first);
+  assert.ok(h.pending[2].args[0].endsWith('/branches?bankCode=10&cityCode=c'));
+  const rows=Array.from({length:73},(_,i)=>({name:'示例支行'+i,code:'b'+i}));
+  h.pending[2].resolve(rows);await branches;
+  assert.equal(p.data.options.length,60);p.moreOptions();assert.equal(p.data.options.length,73);
+  p.searchOptions({detail:{value:'支行72'}});p.chooseOption(first);
+  assert.equal(p.data.chooser,'');assert.equal(p.payload().branchCode,'b72');
+  const again=p.openChooser(branchEvent);h.pending[3].resolve(rows);await again;
+  assert.equal(p.data.chooser,'branch');
+  const back=p.backDirectory();p.closeChooser();h.pending[4].resolve([]);await back;
+  assert.equal(p.data.chooser,'');assert.equal(p.payload().cityCode,'c');assert.equal(p.payload().branchCode,'b72');
+});
+test('native picker offers both sizes and successful uploads keep only a temporary thumbnail and server reference',async()=>{
+  const h=fixture('factory/merchant'),p=h.page;
+  p.setData({...sample(h,'agent')});
+  const event={currentTarget:{dataset:{name:'agentBack'}}};
+  let fail=false,version=0;
+  h.wx.chooseMedia=o=>{
+    assert.deepEqual(Array.from(o.sizeType).sort(),['compressed','original']);
+    if(fail)return o.fail({errMsg:'chooseMedia:fail cancel'});
+    o.success({tempFiles:[{size:20,tempFilePath:'wxfile://tmp/'+(++version)}]});
+  };
+  h.wx.getFileSystemManager=()=>({readFile:o=>o.success({data:'/9j/AA=='})});
+  const upload=p.photo(event);await tick();
+  assert.equal(p.data.uploading,'agentBack');
+  assert.equal(h.pending[0].args[3].purpose,'agent-back');
+  h.pending[0].resolve({reference:'ag-back-1'});await upload;
+  assert.equal(p.data.thumbnails.agentBack,'wxfile://tmp/1');
+  let preview;h.wx.previewImage=o=>{preview=o.current;};p.previewDocument(event);
+  assert.equal(preview,'wxfile://tmp/1');
+  fail=true;await p.photo(event);assert.equal(p.data.photos.agentBack,'ag-back-1');fail=false;
+  const replace=p.photo(event);await tick();h.pending[1].reject(new Error('网络中断'));await replace;
+  assert.equal(p.data.photoErrorField,'agentBack');assert.equal(p.data.thumbnails.agentBack,'wxfile://tmp/1');
+  p.changeRole({detail:{value:'legal'}});assert.equal(p.data.thumbnails.agentBack,'');
+  assert.doesNotMatch(JSON.stringify(Array.from(h.storage)),/wxfile|ag-back-1|\/9j\//);
 });

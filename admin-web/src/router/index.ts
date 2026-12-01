@@ -20,6 +20,7 @@ export const router = createRouter({
       component: () => import("../layouts/AdminLayout.vue"),
       children: [
         { path: "", component: () => import("../views/home/HomeView.vue") },
+        { path:"test/wechat",component:()=>import("../views/trading/SimulationView.vue") },
         ...pageRegistry.map((page) => ({
           path: page.routePath.slice(1),
           component: page.load,
@@ -53,6 +54,8 @@ router.beforeEach(async (to, from) => {
   }
   if (!isCurrent(owner)) return false;
   if (!me.value) return "/login";
+  if (to.path === "/test/wechat" && (!me.value.permissions.includes("admin:trade:merchant:sync") ||
+      !await (await import("../api/simulation")).simulationEnabled())) return "/";
   if (to.path === "/" && to.query.view !== "account") {
     const groups = navigationGroups(menus.value, me.value.permissions);
     if (groups.some(g => g.items.some(item => item.routePath === "/workbench/dashboard")))

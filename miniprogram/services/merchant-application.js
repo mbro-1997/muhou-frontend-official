@@ -59,7 +59,7 @@ const fields = {
   bank_name: 'branch',
   account_number: 'accountNumber',
   account_name: 'companyName',
-  store_url: 'storeUrl',
+  store_qr_code: 'subject',
   store_name: 'subject',
   merchant_shortname: 'shortName',
   owner: 'subject',
@@ -107,7 +107,6 @@ function newDraft(form) {
     companyName: '',
     registeredAddress: form.address || '',
     shortName: form.factoryName || '',
-    storeUrl: '',
     legalName: '',
     legalNumber: '',
     legalBegin: '',
@@ -135,8 +134,7 @@ function validate(draft, form, photos, selection, confirmed) {
       .length > 64
   )
     fail('商户简称须在 64 个 UTF-8 字节以内');
-  if (!/^https?:\/\/[^\s/?#]+(?:[/?#][^\s]*)?$/i.test(draft.storeUrl.trim()))
-    fail('请填写可直接访问的店铺链接');
+
   const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   function person(role, label) {
     const name = draft[role + 'Name'].trim(),
@@ -168,7 +166,6 @@ function validate(draft, form, photos, selection, confirmed) {
     companyName: draft.companyName.trim(),
     registeredAddress: draft.registeredAddress.trim(),
     shortName: draft.shortName.trim(),
-    storeUrl: draft.storeUrl.trim(),
     legalSoleOwner: true,
     legal,
     signerRole: draft.signerRole,

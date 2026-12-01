@@ -1,3 +1,4 @@
+const { scannedCode } = require('../navigation/prop-scan');
 const evidencePhotos = require('./evidence-photos');
 const { hint, ValidationError } = require("./form-error");
 const api = require('./trading');
@@ -95,7 +96,6 @@ function stageModel(context, order, view, factory) {
     return {
       ...row,
       requirement: snapshot?.transportRequirement || '',
-      quantityInput: String(row.checkedQuantity),
     };
   });
   const canPhoto = {
@@ -135,7 +135,8 @@ function stageModel(context, order, view, factory) {
     depositText: labels[context.returnCheck.depositStatus] || '待核实',
     progress: items.reduce((sum, i) => sum + i.checkedQuantity, 0),
     expected: items.reduce((sum, i) => sum + i.expectedQuantity, 0),
-    hasAsset: items.some((i) => i.assetType === 'A_ASSET'),
+    canScan: !!(actions.scan || actions.set_quantity) && items.length > 0,
+    hasRequirements: items.some(item => item.requirement),
     items,
   };
 }
@@ -159,11 +160,32 @@ function nativeCall(method, options) {
     }),
   );
 }
+async function readScan(result, distinguishLabels) {
+  let code;
+  try { code = scannedCode(result); }
+  catch { return { scanError: '未识别到有效道具码' }; }
+  if (!distinguishLabels) return { code };
+  try {
+    const qr = await api.post('/api/me/prop-qr/resolve', { qrCode: code }, { readOnly: true });
+    if (qr.status === 'revoked') return { scanError: '标签已失效或不属于当前工厂' };
+    return { code, qr };
+  } catch (error) {
+    if (error.status === 404 || error.reason === 'QR_REVOKED')
+      return { scanError: '标签已失效或不属于当前工厂' };
+    throw error;
+  }
+}
+function cancelDevice(page) {
+  const operation = page.nativeOpen;
+  page.nativeOpen = null;
+  if (operation?.resume) operation.resume();
+}
 module.exports = function fulfillmentPage(factory) {
   return {
     data: {
       id: '',
       view: '',
+      returnItems: false,
       factory,
       stageFilters,
       photoFilters: [{"key": "photoKind", "title": "照片类型", "options": [{"code": "outbound", "label": "出库照片"}, {"code": "handover", "label": "交接照片"}]}],
@@ -173,6 +195,7 @@ module.exports = function fulfillmentPage(factory) {
       actions: {},
       form: {},
       photoKind: 'outbound',
+      photoSlots: [],
       items: [],
       photos: [],
       records: [],
@@ -184,6 +207,8 @@ module.exports = function fulfillmentPage(factory) {
         { code: 'damaged', label: '破损' }, { code: 'hidden_defect', label: '隐蔽故障' }, { code: 'other', label: '其他' }
       ],
       claimStock: [], stockForm: null, stockChoices: [],
+      quantityDialog: null,
+      scanError: '',
       pending: false,
     },
     feeModel(fee) {
@@ -214,24 +239,28 @@ module.exports = function fulfillmentPage(factory) {
       this.rootPath =
         '/api/me/' + (factory ? 'factory-orders/' : 'rental-orders/') + q.id;
       this.slot = 'fulfillment:' + (factory ? 'factory:' : 'buyer:') + q.id;
-      this.setData({ id: q.id, view: titles[q.view] ? q.view : '' });
+      const returnItems = q.view === 'returnItems';
+      this.setData({ id: q.id, returnItems, view: returnItems ? 'returnCheck' : titles[q.view] ? q.view : '' });
     },
     onShow() {
       ui.show(this);
       if (!this.nativeOpen) return this.load();
+      this.setData({ busy: true });
+      if (this.nativeOpen.resume) this.nativeOpen.resume();
     },
     onHide() {
       ui.hide(this);
       clearInterval(this.countdownTimer);
-      this.setData({ photos: [] });
+      if (!this.nativeOpen) this.setData({ photos: [] });
     },
     onUnload() {
       this.unloaded = true;
+      cancelDevice(this);
       this.onHide();
     },
     onSessionReset() {
       clearInterval(this.countdownTimer);
-      this.nativeOpen = false;
+      cancelDevice(this);
       this.dirty = false;
     },
     async read(current) {
@@ -256,7 +285,7 @@ module.exports = function fulfillmentPage(factory) {
       }
       const model = stageModel(context, order, view, factory);
       let claimStock = [];
-      if (factory && view === 'returnCheck') {
+      if (factory && view === 'returnCheck' && !this.data.returnItems) {
         const ids = order.disputes?.claimIds || [];
         claimStock = await Promise.all(ids.map(async id => {
           const result = await api.get(this.rootPath + '/return-check/claim-stock?claimId=' + encodeURIComponent(id));
@@ -283,6 +312,8 @@ module.exports = function fulfillmentPage(factory) {
         fee: this.feeModel(order.disputes?.overdueFee),
         canRecordPickup: context.shipment.availableActions.includes('confirm_pickup_handover'),
         ...model, claimStock, stockForm: null,
+        quantityDialog: this.data.quantityDialog?.version === model.root.version && model.actions.set_quantity
+          ? this.data.quantityDialog : null,
         canReport: !factory && order.availableActions.includes('report_issue') && !context.shipment.sentAt && !context.returnCheck.id &&
           ((view === 'receipt' && ['accepted','fulfilling'].includes(order.orderStatus) && !context.receipt.confirmedAt) ||
            (view === 'shipment' && context.receipt.confirmedAt && order.orderStatus === 'fulfilling')),
@@ -292,6 +323,10 @@ module.exports = function fulfillmentPage(factory) {
           ? (order.receiver?.phone || '').replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2')
           : '',
         dates,
+        shipmentTime: api.displayTime(context.shipment.sentAt),
+        pickupFreight: model.pickup && order.return && order.amounts ? {
+          prepaid: api.money(order.return.prepaidFen), pool: api.money(order.amounts.freightFen),
+        } : null,
         form,
         pending: api.pending.has(this.slot),
         photos: [],
@@ -302,7 +337,7 @@ module.exports = function fulfillmentPage(factory) {
         moreRecords: false,
       });
       wx.setNavigationBarTitle({
-        title: this.data.issueOpen && this.data.canReport ? (view === 'receipt' ? '上报收货问题' : '上报使用中异常') : view === 'shipment' && model.pickup ? '工厂取回' : titles[view],
+        title: this.data.returnItems ? '归还道具核对' : this.data.issueOpen && this.data.canReport ? (view === 'receipt' ? '上报收货问题' : '上报使用中异常') : view === 'shipment' && model.pickup ? '工厂取回' : titles[view],
       });
       clearInterval(this.countdownTimer);
       const clientStart = Date.now(),
@@ -321,12 +356,12 @@ module.exports = function fulfillmentPage(factory) {
         model.root.deadlineAt
       )
         this.countdownTimer = setInterval(tick, 30000);
-      if (nodes[view]) await this.readPhotos(current, 1);
+      if (!this.data.returnItems && nodes[view]) await this.readPhotos(current, 1);
       if (
         current() &&
         (view === 'history' ||
           (factory &&
-            ['outbound', 'returnCheck'].includes(view) &&
+            (view === 'outbound' || this.data.returnItems) &&
             model.root.id))
       )
         await this.readRecords(current, 1);
@@ -377,12 +412,6 @@ module.exports = function fulfillmentPage(factory) {
         ['form.' + e.currentTarget.dataset.field]: e.detail.value,
       });
     },
-    quantityInput(e) {
-      this.setData({
-        ['items[' + e.currentTarget.dataset.index + '].quantityInput']:
-          e.detail.value,
-      });
-    },
     photoKind(e) {
       const kind = e.detail.value;
       if (
@@ -391,7 +420,7 @@ module.exports = function fulfillmentPage(factory) {
         this.data.busy
       )
         return;
-      this.setData({ photoKind: kind, photos: [] });
+      this.setData({ photoKind: kind, photos: [], photoSlots: [] });
       return ui.act(this, (current) => this.readPhotos(current, 1));
     },
     async readPhotos(current, page) {
@@ -404,12 +433,19 @@ module.exports = function fulfillmentPage(factory) {
       );
       if (!current()) return;
       const photos = await evidencePhotos(this.rootPath, data.items);
-      if (current())
-        this.setData({
-          photos: (page === 1 ? [] : this.data.photos).concat(photos),
-          photoPage: page,
-          morePhotos: page * 12 < Number(data.total),
-        });
+      if (!current()) return;
+      const hints = {
+        outbound: ['整体照', '重点照', '装车照'],
+        return_sent: ['包装', '装车', '交接'],
+        receipt_check: ['包装', '道具', '细节'],
+      };
+      const list = (page === 1 ? [] : this.data.photos).concat(photos);
+      this.setData({
+        photos: list,
+        photoSlots: (hints[node] || []).slice(list.length),
+        photoPage: page,
+        morePhotos: page * 12 < Number(data.total),
+      });
     },
     morePhotos() {
       return ui.act(this, (current) =>
@@ -478,51 +514,81 @@ module.exports = function fulfillmentPage(factory) {
         this.mutate(path, body, message, current, clearForm),
       );
     },
-    quantity(e) {
-      const item = this.data.items[e.currentTarget.dataset.index],
-        value = item.quantityInput;
-      if (!/^\d+$/.test(value) || Number(value) > item.expectedQuantity) {
-        hint('请填写 0 至 ' + item.expectedQuantity + ' 之间的整数');
+    editCheckedQuantity(e) {
+      this.setData({ 'quantityDialog.value': e.detail.value });
+    },
+    keepDialog() {},
+    closeQuantity() {
+      this.setData({ quantityDialog: null });
+    },
+    saveCheckedQuantity() {
+      const dialog = this.data.quantityDialog;
+      if (!dialog || this.data.busy || this.data.pending) return;
+      const quantity = Number(dialog.value);
+      if (!/^\d+$/.test(dialog.value) || quantity > dialog.max) {
+        hint('请输入 0 至 ' + dialog.max + ' 之间的整数');
         return;
       }
-      return this.write(
-        (this.data.view === 'outbound' ? '/outbound' : '/return-check') +
-          '/quantity',
-        { itemId: item.itemId, quantity: Number(value) },
-        '核对数量已保存',
-      );
+      this.closeQuantity();
+      return ui.act(this, current => this.mutate(dialog.path + '/quantity', {
+        expectedVersion: dialog.version, itemId: dialog.itemId, quantity,
+      }, '核对数量已保存', current));
     },
-    async device(method, options, consume) {
+    async device(method, options, consume, prepare) {
       if (this.nativeOpen || this.data.busy) return;
-      const owner = session.capture(),
-        version = this.data.root.version;
-      this.nativeOpen = true;
+      const owner = session.capture(), version = this.data.root.version;
+      const operation = {};
+      this.nativeOpen = operation;
+      this.setData({ busy: true });
+      const active = () => this.nativeOpen === operation && !this.unloaded && session.isCurrent(owner);
+      let value, failure;
       try {
-        const value = await nativeCall(method, options);
-        if (this.unloaded || !session.isCurrent(owner)) return;
-        if (value)
-          await ui.act(this, (current) => consume(value, version, current));
-        else if (!this.tradeHidden) await this.load();
+        value = await nativeCall(method, options);
+        if (value && prepare && active()) value = await prepare(value);
       } catch (error) {
-        if (!this.unloaded && session.isCurrent(owner))
-          hint(error.message);
-      } finally {
-        this.nativeOpen = false;
+        failure = error;
       }
+      // 相机回调和标签解析都可能早于本页 onShow 的身份校验完成。
+      while (active() && this.tradeHidden)
+        await new Promise(resolve => { operation.resume = resolve; });
+      if (!active()) return;
+      this.nativeOpen = null;
+      this.setData({ busy: false });
+      if (!failure && !value) return this.load();
+      return ui.act(this, current => {
+        if (failure) throw failure;
+        return consume(value, version, current);
+      });
+    },
+    dismissScanError() {
+      this.setData({ scanError: '' });
     },
     scan() {
-      return this.device(
-        'scanCode',
-        { onlyFromCamera: true },
-        (code, expectedVersion, current) =>
-          this.mutate(
-            (this.data.view === 'outbound' ? '/outbound' : '/return-check') +
-              '/scans',
-            { expectedVersion, code: code.path || code.result },
-            '扫码成功，进度已保存',
-            current,
-          ),
-      );
+      if (this.data.pending || this.data.quantityDialog) return;
+      this.dismissScanError();
+      const path = this.data.view === 'outbound' ? '/outbound' : '/return-check';
+      const distinguishLabels = this.data.actions.set_quantity &&
+        this.data.items.some(item => item.assetType === 'B_CONSUMABLE');
+      return this.device('scanCode', { onlyFromCamera: false }, async ({ code, qr, scanError }, expectedVersion, current) => {
+        if (scanError) { this.setData({ scanError }); return; }
+        if (qr?.targetType === 'SKU') {
+          const item = this.data.items.find(row => row.assetType === 'B_CONSUMABLE' && row.skuId === qr.skuId);
+          if (!item) { this.setData({ scanError: '该道具不属于此订单' }); return; }
+          this.setData({ quantityDialog: {
+            itemId: item.itemId, name: item.name, max: item.expectedQuantity,
+            value: String(item.checkedQuantity), path, version: expectedVersion,
+          } });
+          return;
+        }
+        if (!this.data.actions.scan) throw new ValidationError('本单当前无法核对该实物码');
+        try {
+          await this.mutate(path + '/scans', { expectedVersion, code }, '扫码成功，进度已保存', current);
+        } catch (error) {
+          if (!current()) return;
+          if (!['QR_INVALID', 'QR_NOT_IN_ORDER', 'QR_NOT_ACTIVE'].includes(error.reason)) throw error;
+          this.setData({ scanError: api.message(error) });
+        }
+      }, result => readScan(result, distinguishLabels));
     },
     openIssue() {
       if (!this.data.canReport) return;
@@ -582,11 +648,16 @@ module.exports = function fulfillmentPage(factory) {
         const input = { expectedVersion: this.data.issueVersion, scene, summary, effect,
           primaryIssueType: items[0].issueType, items, evidence: { evidenceIds: [], uploadReceiptIds: this.data.issuePhotos.map(photo => photo.id) } };
         try {
-          await api.command(this.slot, this.rootPath + '/issues', input);
+          const result = await api.command(this.slot, this.rootPath + '/issues', input);
           if (!current()) return;
           this.setData({ issueOpen: false });
           hint(effect === 'paused' ? '已提交问题，普通履约已暂停' : '已提交问题，订单继续履约');
-          await this.read(current);
+          const issueId = (result.receipt || result).resourceId;
+          if (issueId) {
+            wx.navigateTo({ url: '/pages/orders/issues?id=' + this.data.id + '&issueId=' + issueId });
+          } else {
+            await this.read(current);
+          }
         } catch (error) {
           if (current()) this.setData({ pending: api.pending.has(this.slot) });
           if (current() && error.reason === 'VERSION_CONFLICT') {
@@ -679,8 +750,8 @@ module.exports = function fulfillmentPage(factory) {
             ? { expectedArrivalAt: at, remark: blank(form.remark) }
             : {
                 sentAt: at,
-                carrierName: blank(form.carrierName),
-                trackingNo: blank(form.trackingNo),
+                carrierName: form.handoverMethod === 'self_delivery' ? null : blank(form.carrierName),
+                trackingNo: form.handoverMethod === 'self_delivery' ? null : blank(form.trackingNo),
                 remark: blank(form.remark),
               };
         if(name==='send') {

@@ -55,8 +55,11 @@ test("后台返回不可访问时清除定制工厂和入口", async () => {
   for(const status of [403,404]) {
     const f=fixture("custom/factory"), p=f.page;
     p.setData({factory:{id:"f"},id:"f"});
-    f.load("services/custom.js").get=async()=>{throw Object.assign(new Error("不可用"),{status});};
-    await p.refresh();p.create();
+    const read=p.refresh();
+    assert.equal(f.pending[0].args[0],"/api/public/factories/f");
+    assert.equal(f.pending[0].args[5].anonymous,true);
+    f.pending[0].reject(Object.assign(new Error("不可用"),{status}));
+    await read;p.create();
     assert.equal(p.data.factory,null); assert.equal(f.nav.length,0);
   }
 });

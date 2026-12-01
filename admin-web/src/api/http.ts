@@ -262,7 +262,9 @@ export async function api<T>(
       assertCurrent(owner);
       throw new ApiError(data.reasonCode!, data.traceId, owner, response.status >= 500 ? "unknown" : "business-rejection");
     }
-    valid = await validResponse(path, method, response.status, data);
+    valid = path.startsWith("/api/admin/simulation/")
+      ? (await import("./simulation")).simulationResponse(path,response.status,data)
+      : await validResponse(path, method, response.status, data);
   } catch (e) {
     assertCurrent(owner);
     if (e instanceof ApiError) throw e;

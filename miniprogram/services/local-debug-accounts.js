@@ -1,3 +1,4 @@
+const simulation = require("./simulation");
 const env = require("../config/environment");
 const session = require("../session/storage");
 const roles = ["demander", "supplier"];
@@ -42,6 +43,10 @@ async function switchAccount(role, { slot = 1, logoutFirst = false } = {}) {
     const owner = session.capture();
     const auth = await authorization();
     session.assertCurrent(owner);
+    if (await simulation.enabled()) {
+      const issued = await simulation.call("/api/public/simulation/switch", "POST", { account: role + (slot === 2 ? "2" : "") }, { "X-Test-Operator": auth });
+      return await enter(issued, owner, role);
+    }
     const issued = await request({
       url: env.debugEndpoint + "/sessions/" + role + (slot === 2 ? "2" : ""), method: "POST",
       header: { Authorization: auth },
@@ -50,17 +55,34 @@ async function switchAccount(role, { slot = 1, logoutFirst = false } = {}) {
       throw new Error("请使用与本机微信开发者工具相同的微信账号打开开发预览。");
     if (issued.statusCode !== 200 || !issued.data?.token)
       throw new Error(issued.statusCode === 409 ? "测试账号或工厂状态已变化，请核对开发库。" : "调试服务不可用，请重新运行调试账号命令。");
-    const { token, userId } = issued.data;
+    return await enter(issued.data, owner, role);
+  } finally { switching = false; }
+}
+async function enter(issued, owner, role) {
+    const { token, userId } = issued;
     const result = await request({ url: env.baseUrl + "/api/me/context", method: "GET",
       header: { Authorization: "Bearer " + token } });
     const context = result.data?.data;
-    if (result.statusCode !== 200 || !userId || context?.userId !== userId || context.roleCode !== role ||
-        context.userStatus !== "active" || context.accessMode !== "normal")
+    if (result.statusCode !== 200 || !userId || context?.userId !== userId || (role && context.roleCode !== role) ||
+        context.userStatus !== "active" || (role && context.accessMode !== "normal"))
       throw new Error("当前后端无法确认所选测试账号，请核对开发服务。");
     session.assertCurrent(owner);
     session.replace(token);
     await new Promise((resolve, reject) => wx.reLaunch({ url: "/pages/home/index", success: resolve, fail: reject }));
     return userId;
-  } finally { switching = false; }
 }
-module.exports = { available, switchAccount };
+
+async function operatorCall(path, method, body) {
+  if (!env.development) throw new Error("当前环境不可用");
+  return simulation.call("/api/public/simulation/" + path, method, body, { "X-Test-Operator": await authorization() });
+}
+async function newAccount(requestId, acceptedRules) {
+  const owner = session.capture();
+  const result = await operatorCall("accounts", "POST", {requestId, acceptedRules});
+  return enter(result, owner);
+}
+async function resume(account) {
+  const owner = session.capture();
+  return enter(await operatorCall("switch", "POST", {account}), owner);
+}
+module.exports = {available, switchAccount, newAccount, resume, list: () => operatorCall("accounts", "GET"), simulation: simulation.enabled};

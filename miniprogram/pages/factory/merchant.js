@@ -3,7 +3,7 @@ const merchant = require('../../services/merchant-application');
 const session = require('../../session/storage');
 const { hint } = require('../../services/form-error');
 
-const levels = ['bank', 'province', 'city', 'branch'];
+const nextLevel = { province: 'city', city: 'branch' };
 const directoryLabels = {
   bank: '开户银行',
   province: '开户省份',
@@ -17,6 +17,10 @@ const documentFields = ['legal', 'agent'].map((role) => ({
   number: role + 'Number',
   front: role + 'Front',
   back: role + 'Back',
+  sides: [
+    { key: role + 'Front', label: '人像面' },
+    { key: role + 'Back', label: '国徽面' },
+  ],
   begin: role + 'Begin',
   end: role + 'End',
 }));
@@ -24,9 +28,16 @@ const cleared = {
   form: null,
   draft: {},
   photos: {},
+  thumbnails: {},
+  uploading: '',
+  photoError: '',
+  photoErrorField: '',
   selection: {},
   confirmed: false,
   chooser: '',
+  staged: {},
+  directoryLoading: false,
+  directoryError: '',
   options: [],
   search: '',
   reviewRows: [],
@@ -74,6 +85,7 @@ require('../../session/page')({
   },
   onHide() {
     ui.hide(this);
+    if (this.data.chooser) this.closeChooser();
     this.setData({ qr: '', guide: false });
   },
   onUnload() {
@@ -82,7 +94,9 @@ require('../../session/page')({
   },
   onSessionReset() {
     this.submitFlight = null;
+    this.directoryRequest = null;
     this.directoryRows = null;
+    this.filteredRows = null;
     this.bankRows = null;
     this.photoToken = null;
     this.submitKey = null;
@@ -228,7 +242,15 @@ require('../../session/page')({
     const value = e.detail.value;
     if (value === this.data.draft.signerRole) return;
     this.submitKey = null;
+    if (this.data.uploading.startsWith('agent')) {
+      this.photoToken = null;
+      this.setData({ photoBusy: false, uploading: '' });
+    }
     this.setData({
+      'thumbnails.agentFront': '',
+      'thumbnails.agentBack': '',
+      photoError: '',
+      photoErrorField: '',
       'draft.signerRole': value,
       'draft.phone': '',
       'draft.agentName': '',
@@ -248,50 +270,122 @@ require('../../session/page')({
     });
   },
   openChooser(e) {
-    if (!this.data.form?.channelConfigured) return;
-    const level = e.currentTarget.dataset.level;
-    return ui.run(this, async (current) => {
+    if (!this.data.form?.channelConfigured || this.data.busy) return;
+    const { level } = e.currentTarget.dataset;
+    const staged = { ...this.data.selection };
+    if (level === 'branch' && !staged.bank?.needBankBranch) return;
+    return this.loadDirectory(
+      level === 'branch' && !staged.city ? 'province' : level,
+      staged
+    );
+  },
+  async loadDirectory(level, staged) {
+    const request = {};
+    this.directoryRequest = request;
+    this.directoryRows = [];
+    this.filteredRows = [];
+    this.setData({
+      chooser: level,
+      staged,
+      directoryLoading: true,
+      directoryError: '',
+      search: '',
+      options: [],
+      optionCount: 0,
+      listTop: 0,
+    });
+    const owner = session.capture();
+    const current = () =>
+      this.directoryRequest === request && session.isCurrent(owner);
+    try {
       const rows =
         level === 'bank' && this.bankRows
           ? this.bankRows
-          : await merchant.get(
-              merchant.choicesPath(level, this.data.selection)
-            );
+          : await merchant.get(merchant.choicesPath(level, staged));
       if (!current()) return;
       this.directoryRows = rows;
-      this.setData({
-        chooser: level,
-        options: rows.slice(0, 60),
-        search: '',
-        optionCount: rows.length,
-      });
-    });
+      this.filteredRows = rows;
+      this.setData({ options: rows.slice(0, 60), optionCount: rows.length });
+    } catch (error) {
+      if (!current()) return;
+      if ([401, 403].includes(error.status)) {
+        this.onAccessLost();
+        this.setData({ detail: null, message: errorText(error) });
+        return;
+      }
+      this.setData({ directoryError: errorText(error) });
+    } finally {
+      if (current()) this.setData({ directoryLoading: false });
+    }
+  },
+  retryDirectory() {
+    return this.loadDirectory(this.data.chooser, this.data.staged);
+  },
+  backDirectory() {
+    const level = this.data.chooser === 'branch' ? 'city' : 'province';
+    return this.loadDirectory(level, this.data.staged);
   },
   searchOptions(e) {
     const query = e.detail.value.trim();
-    const rows = (this.directoryRows || []).filter((x) =>
-      x.name.includes(query)
+    this.filteredRows = (this.directoryRows || []).filter((row) =>
+      row.name.includes(query)
     );
     this.setData({
       search: e.detail.value,
-      options: rows.slice(0, 60),
-      optionCount: rows.length,
+      options: this.filteredRows.slice(0, 60),
+      optionCount: this.filteredRows.length,
+      listTop: 0,
     });
+  },
+  moreOptions() {
+    const count = this.data.options.length;
+    if (count < this.filteredRows?.length)
+      this.setData({ options: this.filteredRows.slice(0, count + 60) });
   },
   chooseOption(e) {
     const level = this.data.chooser,
       item = this.data.options[e.currentTarget.dataset.index];
-    if (!item || !levels.includes(level)) return;
-    const selection = { ...this.data.selection, [level]: item };
-    for (const lower of levels.slice(levels.indexOf(level) + 1))
-      delete selection[lower];
+    if (!item || this.data.directoryLoading) return;
+    const staged = this.data.staged;
+    if (level === 'province')
+      return this.loadDirectory(nextLevel.province, {
+        bank: staged.bank,
+        province: item,
+      });
+    if (level === 'city')
+      return this.loadDirectory(nextLevel.city, {
+        bank: staged.bank,
+        province: staged.province,
+        city: item,
+      });
     this.submitKey = null;
-    this.setData({ selection });
+    if (level === 'bank') {
+      if (
+        this.data.selection.bank?.code !== item.code ||
+        this.data.selection.bank?.needBankBranch !== item.needBankBranch
+      )
+        this.setData({ selection: { bank: item } });
+    } else if (level === 'branch') {
+      this.setData({ selection: { ...staged, branch: item } });
+    }
     this.closeChooser();
   },
   closeChooser() {
+    this.directoryRequest = null;
     this.directoryRows = null;
-    this.setData({ chooser: '', options: [], search: '' });
+    this.filteredRows = null;
+    this.setData({
+      chooser: '',
+      staged: {},
+      options: [],
+      search: '',
+      directoryLoading: false,
+      directoryError: '',
+    });
+  },
+  previewDocument(e) {
+    const path = this.data.thumbnails[e.currentTarget.dataset.name];
+    if (path) wx.previewImage({ current: path, urls: [path] });
   },
   async photo(e) {
     if (
@@ -313,18 +407,24 @@ require('../../session/page')({
       token = {};
     this.photoToken = token;
     const current = () => this.photoToken === token && session.isCurrent(owner);
-    this.setData({ photoBusy: true, message: '' });
+    this.setData({
+      photoBusy: true,
+      uploading: field,
+      photoError: '',
+      photoErrorField: '',
+      message: '',
+    });
     try {
       const selection = await wxCall((o) => wx.chooseMedia(o), {
         count: 1,
         mediaType: ['image'],
         sourceType: ['album', 'camera'],
-        sizeType: ['original'],
+        sizeType: ['compressed', 'original'],
       });
       if (!current()) return;
       const file = selection.tempFiles[0];
       if (!file || file.size > 2 * 1024 * 1024)
-        throw Error('请选择 2 MiB 以内的 JPG 或 PNG 原图');
+        throw Error('图片需在 2 MiB 以内，可取消原图后重新选择');
       const fs = wx.getFileSystemManager();
       const { data } = await wxCall((o) => fs.readFile(o), {
         filePath: file.tempFilePath,
@@ -336,13 +436,16 @@ require('../../session/page')({
       const result = await merchant.relay(purpose, data);
       if (current()) {
         this.submitKey = null;
-        this.setData({ ['photos.' + field]: result.reference });
+        this.setData({
+          ['photos.' + field]: result.reference,
+          ['thumbnails.' + field]: file.tempFilePath,
+        });
       }
     } catch (error) {
       if (current() && !/cancel/i.test(error.errMsg || ''))
-        this.setData({ message: errorText(error) });
+        this.setData({ photoError: errorText(error), photoErrorField: field });
     } finally {
-      if (current()) this.setData({ photoBusy: false });
+      if (current()) this.setData({ photoBusy: false, uploading: '' });
     }
   },
   payload() {
@@ -365,7 +468,7 @@ require('../../session/page')({
           ['经营主体', d.companyName],
           ['执照注册地址', d.registeredAddress],
           ['商户简称', d.shortName],
-          ['店铺主页', d.storeUrl],
+          ['店铺主页', this.data.form.factoryName + '（平台提供店铺码）'],
           [
             '本厂签约人',
             person.name + (d.agent ? '（授权经办人）' : '（法定代表人）'),
@@ -456,6 +559,18 @@ require('../../session/page')({
     const sign = e.currentTarget.dataset.kind === 'sign';
     const url = this.data.progress?.[sign ? 'signUrl' : 'legalValidationUrl'];
     if (!url) return;
+    if (url === '/api/me/simulation/merchant-action') {
+      return ui.run(this, async (current) => {
+        await require('../../services/simulation').ownerAction(
+          'merchant-action',
+          {
+            id: this.data.progress.applymentId,
+            action: sign ? 'sign' : 'verify',
+          }
+        );
+        if (current()) await this.readAccount(current, true);
+      });
+    }
     try {
       this.setData({
         qr: merchant.qrImage(url),

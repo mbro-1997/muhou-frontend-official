@@ -61,7 +61,7 @@ const definitions = {
   "/pages/coupons/records": {params:{}},
   ...Object.fromEntries(["orders", "factory"].map(role => [
     "/pages/" + role + "/fulfillment",
-    {params: {id, view: oneOf("outbound", "receipt", "shipment", "returnCheck", "complete", "history")}, required: ["id"]},
+    {params: {id, view: oneOf("outbound", "receipt", "shipment", "returnCheck", "returnItems", "complete", "history")}, required: ["id"]},
   ])),
   ...Object.fromEntries(["orders","factory"].flatMap(role => [
     ["/pages/"+role+"/extensions",{params:{id,orderId:id}}],

@@ -38,6 +38,7 @@ function legForm(l, label) {
         ? ''
         : api.money(l.frozenOwnVehicleAmountFen),
     total: api.money(l.totalAmountFen),
+    approved: api.money(l.approvedAmountFen || 0),
     fees: l.extraFees.map((f) => ({
       ...f,
       typeIndex: fees.indexOf(f.type),
@@ -151,10 +152,13 @@ require('../../session/page')({
         row,
         number: order.orderNo,
         factory: order.factoryName,
+        outboundService: order.outbound && api.route(order.outbound).serviceLabel,
+        returnService: order.return && api.route(order.return).serviceLabel,
         status: statuses[row?.status] || '待提交',
         pool: api.money(pool),
+        approved: api.money(row?.approvedTotalFen || 0),
         declared: api.money(row?.declaredTotalFen || 0),
-        over: api.money(Math.max((row?.declaredTotalFen || 0) - pool, 0)),
+        over: api.money(row?.status === 'approved' ? row.overBudgetFen : Math.max((row?.declaredTotalFen || 0) - pool, 0)),
         online: api.money(row?.onlineSettleFen || 0),
         refund: api.money(row?.refundableFen || 0),
       },

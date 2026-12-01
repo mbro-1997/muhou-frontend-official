@@ -249,6 +249,9 @@ async function nativePayment(parameters, current = () => true) {
   if (!parameters || !current()) return;
   const owner = session.capture();
   session.assertCurrent(owner);
+  if (parameters.paySign === "SIMULATED_NO_SIGNATURE") {
+    return require("./simulation").ownerAction("confirm", { prepayId: parameters.package.slice("prepay_id=".length) });
+  }
   return new Promise((resolve) =>
     wx.requestPayment({
       timeStamp: parameters.timeStamp,

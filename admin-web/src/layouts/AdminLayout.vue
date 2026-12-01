@@ -9,6 +9,8 @@ import { router } from "../router";
 const groups = computed(() => navigationGroups(menus.value, me.value?.permissions || []));
 const section = computed(() => groups.value.find((g) => g.items.some((m) => m.routePath === route.path)));
 const current = computed(() => section.value?.items.find((m) => m.routePath === route.path)?.menuName);
+const simulation = ref(false);
+onMounted(async () => { if(me.value?.permissions.includes("admin:trade:merchant:sync")) simulation.value=await (await import("../api/simulation")).simulationEnabled(); });
 const sideMenu = ref<HTMLElement>();
 // 直接打开深层路由时定位一次。之后由用户决定目录的滚动位置。
 onMounted(() => {
@@ -46,6 +48,7 @@ async function exit() {
         幕间管理端
       </div>
       <nav ref="sideMenu" aria-label="管理端导航">
+        <router-link v-if="simulation" to="/test/wechat" class="nav-item">微信渠道模拟</router-link>
         <section v-for="group in groups" :key="group.name">
           <div class="nav-group">{{ group.name }}</div>
           <router-link v-for="item in group.items" :key="item.id" :to="item.routePath!" class="nav-item">

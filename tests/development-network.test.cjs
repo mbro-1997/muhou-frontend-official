@@ -74,7 +74,7 @@ function debugRuntime({ version = "develop", mode = "lan", platform = "ios" } = 
   const account = loadModule("services/account.js", { "./http": http, "../session/storage": session });
   session.subscribe(() => { if (session.token()) sessions.push(session.token()); });
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../miniprogram/services/local-debug-accounts.js"), "utf8"), {
-    module: service, wx, require: name => ({ "../config/environment": env, "../session/storage": session, "./account": account })[name],
+    module: service, wx, require: name => ({ "../config/environment": env, "../session/storage": session, "./account": account, "./simulation": {enabled:async()=>false} })[name],
   });
   let logins = 0;
   wx.request = o => {
