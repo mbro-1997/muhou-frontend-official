@@ -68,8 +68,9 @@ function fixture(options = {}) {
         URLSearchParams,
         crypto: require("node:crypto").webcrypto,
         defineProps: () => props,
+        defineEmits: () => () => {},
         setTimeout, clearTimeout,
-        Date: { now: () => now },
+        Date: class extends Date { static now() { return now; } },
         sessionStorage: {
           getItem: (key) => stored.get(key) ?? null,
           setItem: (key, value) => stored.set(key, value),
@@ -98,7 +99,7 @@ function fixture(options = {}) {
           name = name.replace(/\?responses$/, "");
           if (name === "vue") return vue;
           if (options.mocks?.[name]) return options.mocks[name];
-          if (name === "element-plus") return {ElMessageBox: {confirm: async () => {}}};
+          if (name.endsWith("/plugins/modal")) return { useConfirmation: () => ({ question: vue.ref(), confirm: async () => {}, finish() {} }) };
           if (/^element-plus\/es\/components\/[a-z-]+\/style\/css$/.test(name)) return {};
           if (name === "vue-router")
             return {

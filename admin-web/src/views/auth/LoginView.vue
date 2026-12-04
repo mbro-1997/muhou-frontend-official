@@ -17,6 +17,7 @@ const view = useSessionView(() => {
 const challenge = ref<{ captchaId: string; imageData: string } | null>(null),
   answer = ref("");
 let generation = 0;
+const captchaError = ref("");
 async function connect() {
   const owner = view.capture();
   const round = ++generation;
@@ -28,10 +29,15 @@ async function connect() {
     if (round !== generation || !view.current(owner)) return;
     const result = await api<{ captchaId: string; imageData: string }>("/api/admin/auth/captcha");
     if (round !== generation || !view.current(owner)) return;
+    if (captchaError.value && notice.value === captchaError.value) notice.value = "";
+    captchaError.value = "";
     challenge.value = result;
     ready.value = true;
   } catch (e) {
-    if (round === generation && view.current(owner) && !isStale(e)) explain(e);
+    if (round === generation && view.current(owner) && !isStale(e)) {
+      explain(e);
+      captchaError.value = notice.value;
+    }
   }
 }
 onMounted(connect);
@@ -114,6 +120,7 @@ async function submit() {
             <button v-if="challenge" type="button" :disabled="busy" @click="connect" aria-label="更换验证码">
               <img :src="challenge.imageData" alt="登录验证码" />
             </button>
+            <small v-if="challenge" class="captcha-hint">点击验证码图片可换一张</small>
           </el-form-item>
           <el-button
             native-type="submit"
@@ -124,147 +131,9 @@ async function submit() {
             登录
           </el-button>
         </el-form>
-        <p class="login-note">闲置 4 小时后需重新登录。连续失败后按安全策略临时限制登录。</p>
+        <p class="login-note">登录操作写入安全日志。闲置 4 小时需重新登录，连续失败将临时限制登录。</p>
         <el-button v-if="!ready" @click="connect">重试连接</el-button>
       </div>
     </section>
   </main>
 </template>
-<style scoped>
-.login-page {
-  min-height: 100vh;
-  display: grid;
-  grid-template-columns: 1.08fr 0.92fr;
-  background: #f5f6f7;
-}
-.login-brand {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 54px;
-  color: white;
-  background: #111827;
-}
-.login-brand h2 {
-  font-size: 34px;
-  margin: 26px 0 0;
-}
-.login-brand p {
-  max-width: 520px;
-  margin: 16px 0 0;
-  color: #aeb6c2;
-  font-size: 13px;
-  line-height: 1.75;
-}
-.login-brand .brand-mark {
-  display: inline-block;
-  width: 46px;
-  height: 46px;
-  font-size: 20px;
-  line-height: 46px;
-}
-.login-facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.login-facts div {
-  padding: 12px;
-  border: 1px solid #343c49;
-  border-radius: 6px;
-  font-size: 10px;
-  line-height: 1.55;
-}
-.login-form {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-.login-box {
-  width: 390px;
-  max-width: 100%;
-  padding: 30px;
-  background: white;
-  border: 1px solid #e0e4e8;
-  border-radius: 8px;
-  box-shadow: 0 18px 44px rgba(17, 24, 39, 0.1);
-}
-.login-box h1 {
-  font-size: 22px;
-  margin: 0;
-}
-.login-box p {
-  margin: 8px 0 20px;
-  color: #6b7280;
-  font-size: 10px;
-  line-height: 1.6;
-}
-.login-box :deep(.el-form-item) {
-  margin-bottom: 12px;
-}
-.login-box :deep(.el-form-item__label) {
-  font-size: 10px;
-  font-weight: 800;
-  color: #555e6b;
-  margin-bottom: 6px;
-  height: auto;
-  line-height: normal;
-}
-.login-box :deep(.el-input__wrapper) {
-  height: 38px;
-  padding: 0 11px;
-  border-radius: 5px;
-  box-shadow: 0 0 0 1px #d8dde4 inset;
-  font-size: 10px;
-}
-.login-box :deep(.el-form-item__content:has(img)) {
-  display: flex;
-  gap: 8px;
-  flex-wrap: nowrap;
-}
-.login-box :deep(.el-form-item__content:has(img) .el-input) {
-  min-width: 0;
-  flex: 1;
-}
-.login-box button:has(img) {
-  border: 1px solid #d8dde4;
-  background: white;
-  border-radius: 5px;
-  display: flex;
-  padding: 1px;
-  cursor: pointer;
-}
-.login-box button img {
-  max-width: 100px;
-  height: 34px;
-}
-.submit {
-  width: 100%;
-  height: 40px;
-  font-size: 12px;
-  font-weight: 950;
-}
-.login-box .login-note {
-  margin: 8px 0 0;
-}
-@media (max-width: 720px) {
-  .login-page {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .login-brand {
-    padding: 28px;
-  }
-  .login-brand h2 {
-    font-size: 28px;
-  }
-  .login-facts {
-    margin-top: 24px;
-  }
-  .login-form {
-    min-width: 0;
-    padding: 24px 16px;
-  }
-}
-</style>

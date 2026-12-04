@@ -567,18 +567,16 @@ test("native display normalization keeps optional text empty across scheme, chec
   assert.equal(share.page.data.detail.description, "");
 });
 
-test("HTML share clipboard is available only for a ready token and uses the configured origin", () => {
-  const f = fixture("plan/detail"), copied = [];
-  f.wx.setClipboardData = (options) => { copied.push(options.data); };
-  f.page.copyShareLink();
-  assert.equal(copied.length, 0);
-  f.page.setData({shareReady:true,shareToken:"a".repeat(43)});
-  f.page.copyShareLink();
-  assert.equal(copied[0], "https://fixture.invalid/share/scheme.html?token=" + "a".repeat(43));
-  assert.ok(!f.page.data.message, "复制成功沿用微信提示，不产生页面错误");
-  f.page.setData({shareReady:false});
-  f.page.copyShareLink();
-  assert.equal(copied.length, 1);
+test("方案分享面板只提供微信好友分享，收起后旧 token 失效", () => {
+  const {page} = fixture("plan/detail");
+  page.setData({detail: detail(), shareReady: true, shareToken: "a".repeat(43)});
+  assert.equal(page.onShareAppMessage().path, "/pages/plan/share?token=" + "a".repeat(43));
+  page.closeShare();
+  assert.equal(page.onShareAppMessage().path, "/pages/home/index");
+  const markup = fs.readFileSync(path.join(__dirname, "../miniprogram/pages/plan/detail.wxml"), "utf8");
+  const sheet = markup.slice(markup.indexOf('class="scheme-sheet"'));
+  assert.equal((sheet.match(/<button\b/g) || []).length, 1);
+  assert.match(sheet, /open-type="share"[^>]*>发送给微信好友/);
 });
 
 // 保留真实openPdf及公共页面流程，仅控制网络/文件/原生回调的完成时序。
@@ -873,13 +871,8 @@ test("mixed changes use stable IDs, merge repeat edits and preserve sort slots a
   const edits2=edits.baseline(detail(),rows), added={...entry(),id:undefined};
   edits2.add(added); edits2.remove(added,rows.length); edits2.edit({...rows[0],quantity:''});
   assert.throws(()=>edits2.actions(),/正整数/); edits2.edit(rows[0]); assert.deepEqual(edits2.actions(),[]);
-  [rows[0],rows[1]]=[rows[1],rows[0]]; edits2.move(rows,0,1); edits2.add(added);
-  assert.deepEqual(edits2.actions().map(a=>[a.action,a.itemId||a.skuId,a.sortOrder]),
-    [["updateItem","line1",0],["updateItem","line0",1],["addItem",sku,6]]);
-  const tied=rows.map((r,i)=>({...r,id:'a'+i,sortOrder:0})), journal=edits.baseline(detail(),tied);
-  [tied[1],tied[2]]=[tied[2],tied[1]];journal.move(tied,1,2);
-  assert.deepEqual(journal.actions().map(a=>a.itemId),['a1','a3','a4','a5']);
-  [tied[1],tied[2]]=[tied[2],tied[1]];journal.move(tied,2,1);assert.equal(journal.dirty,false);
+  edits2.add(added);
+  assert.deepEqual(edits2.actions().map(a=>[a.action,a.skuId,a.sortOrder]), [["addItem",sku,6]]);
 });
 
 test("历史清单按 history 独立分页，返回保留页码；工厂无法借登录回跳读取该列表", async () => {
@@ -981,4 +974,65 @@ test("已截止清单点配送结算使用轻提示，已受理批次可查看�
   p.submit();assert.equal(p.data.message,"");assert.equal(toast.title,p.data.reason);assert.equal(f.nav.length,0);
   p.setData({detail:{currentCheckoutBatchId:"previous"}});
   p.submit();assert.match(f.nav[0],/payment\/index\?id=previous/);
+});
+
+test("下单先存当前草稿，再按重读后的库存和规则决定能否进入结算", async () => {
+  for (const result of ["success", "stockChanged", "saveFailed", "reloadFailed"]) {
+    const f = fixture("checklist/detail"), p = f.page;
+    const row = { ...entry(), savedQuantity: 5, availability: { maxRentableQuantity: 3 } };
+    const snapshot = { ...detail(), status: "selecting", items: [row], submission: {
+      canSubmit: false, reasonCode: "CHECKLIST_ITEMS_UNAVAILABLE", closesAt: "2099-12-31T11:00:00+08:00"
+    }};
+    p.setData({ id, detail: snapshot, items: [row], dirty: true });
+    f.wx.navigateTo = options => { f.nav.push(options.url); options.complete(); };
+    const ordering = p.submit();
+    await p.submit();
+    await tick();
+    assert.equal(f.pending.length, 1);
+    assert.equal(f.pending[0].args[0], "/api/me/checklists/" + id + "/save");
+    assert.equal(f.pending[0].args[3].items[0].quantity, 2);
+    if (result === "saveFailed") {
+      f.pending[0].reject(Object.assign(new Error("版本已变化"), {outcome:"rejected", reason:"VERSION_CONFLICT"}));
+    } else {
+      f.pending[0].resolve({resourceId:id});
+      await tick();
+      assert.equal(f.pending[1].args[0], "/api/me/checklists/" + id);
+      assert.equal(f.nav.length, 0);
+      if (result === "reloadFailed") f.pending[1].reject(new Error("网络异常"));
+      else f.pending[1].resolve({ ...snapshot, submission: {...snapshot.submission, canSubmit:result==="success"} });
+    }
+    await ordering;
+    assert.deepEqual(f.nav, result === "success" ? ["/pages/checkout/index?id=" + id] : []);
+    assert.equal(p.data.ordering, false);
+  }
+});
+
+test("当前清单数量超限时点下单只提示，不写入", async () => {
+  const f = fixture("checklist/detail"), p = f.page;
+  let toast;
+  f.wx.showToast = o => { toast = o.title; };
+  p.setData({id, dirty:true, detail:{submission:{canSubmit:true}}, items:[{...entry(), availability:{maxRentableQuantity:1}}]});
+  await p.submit();
+  assert.match(toast, /不可租/);
+  assert.equal(f.pending.length + f.nav.length, 0);
+});
+
+test("手建和从方案创建清单达到三张时原地轻提示", async () => {
+  for (const schemeId of ["", id]) {
+    const f = fixture("props/dates"), p = f.page;
+    let toast;
+    f.wx.showToast = o => { toast = o; };
+    p.onLoad({schemeId});
+    const date = f.load("services/rental-calendar.js").earliestStart();
+    p.setData({startDate:date,endDate:date});
+    const creating = p.confirm();
+    await tick();
+    f.pending[0].reject(Object.assign(new Error("quota"), {reason:"CHECKLIST_LIMIT_REACHED",outcome:"rejected"}));
+    await creating;
+    assert.match(toast.title, /已达 3 张/);
+    assert.equal(toast.icon, "none");
+    assert.equal(p.data.message, "");
+    assert.equal(p.data.pendingCreate, false);
+    assert.equal(f.nav.length, 0);
+  }
 });

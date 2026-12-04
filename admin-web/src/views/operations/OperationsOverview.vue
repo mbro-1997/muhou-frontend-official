@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import StatusTag from "../../components/StatusTag.vue";
+import DeskRouteButton from "../../components/DeskRouteButton.vue";
+import DeskCode from "../../components/DeskCode.vue";
+import { moduleName } from "./administration-display";
 import type { Dashboard } from "./administration-display";
 import DeskTable from '../../components/DeskTable.vue';
 import MetricStrip from "../../components/MetricStrip.vue";
@@ -9,6 +13,7 @@ defineProps<{
   data: Dashboard | null;
   message: string;
   cases: boolean;
+  canViewCase: boolean;
 }>();
 defineEmits<{ retry: [] }>();
 const metrics = {
@@ -43,7 +48,7 @@ const sourceStates: Record<string, string> = {
         <h1>运营总览</h1>
         <p>人工事项按案件统计，来源业务状态独立展示。</p>
       </div>
-      <router-link v-if="cases" class="desk-link" to="/workbench/cases">进入统一案件</router-link>
+      <DeskRouteButton v-if="cases" primary to="/workbench/cases">进入统一案件</DeskRouteButton>
     </div>
     <p v-if="message" role="alert">
       {{ message }}
@@ -55,6 +60,7 @@ const sourceStates: Record<string, string> = {
           metricKeys.map((key) => ({
             label: metrics[key],
             value: data![key],
+            risk: key === 'dueToday',
           }))
         " />
       <DeskPanel title="需要关注" :meta="'按案件去重 · ' + displayTime(data.asOf)">
@@ -62,23 +68,22 @@ const sourceStates: Record<string, string> = {
           <DeskTable :data="data.attentionItems" empty-text="暂无需要关注的案件">
             <el-table-column label="事项" min-width="94" prop="title" />
             <el-table-column label="来源模块 / 对象" min-width="138">
-              <template #default="{ row: r }">{{ r.sourceModule }} · {{ r.sourceId || '未关联' }}</template>
+              <template #default="{ row: r }">{{ moduleName(r.sourceModule) }} · <DeskCode :value="r.sourceId || '未关联'" /></template>
             </el-table-column>
             <el-table-column label="案件状态" min-width="94">
               <template #default="{ row: r }">
-                <span class="desk-status" :class="r.caseStatus">
-                  {{ states[r.caseStatus] || r.caseStatus }}
-                </span>
+                <StatusTag :code="r.caseStatus" :label="states[r.caseStatus]" />
               </template>
             </el-table-column>
             <el-table-column label="来源业务状态" min-width="138">
               <template #default="{ row: r }">
-                {{ sourceStates[r.sourceStatus] || r.sourceStatus || '未提供' }}
+                <StatusTag :code="r.sourceStatus" :label="sourceStates[r.sourceStatus]" />
               </template>
             </el-table-column>
             <el-table-column label="截止日期" min-width="138">
               <template #default="{ row: r }">{{ displayTime(r.deadlineAt) || '未设置' }}</template>
             </el-table-column>
+            <template v-if="cases && canViewCase" #actions="{ row }"><router-link class="desk-link" :to="{ path: '/workbench/cases', query: { caseId: row.caseId } }">去处理</router-link></template>
           </DeskTable>
         </div>
       </DeskPanel>
@@ -86,10 +91,10 @@ const sourceStates: Record<string, string> = {
         <div class="desk-body">
           <template v-if="data.channelAlerts.length">
             <p v-for="a in data.channelAlerts" :key="a.reasonCode">
-              {{ errorText[a.reasonCode] || a.reasonCode }} · {{ a.count }} 条
+              {{ errorText[a.reasonCode] || "其他渠道预警" }} · {{ a.count }} 条
             </p>
           </template>
-          <span v-else>当前无渠道预警</span>
+          <StatusTag v-else code="no_issue" label="当前无渠道预警" />
         </div>
       </DeskPanel>
     </template>

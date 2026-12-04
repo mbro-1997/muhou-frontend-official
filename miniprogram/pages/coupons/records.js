@@ -1,3 +1,4 @@
+const { displayMinute } = require('../../services/display-time');
 const api = require('../../services/trading'),
   ui = require('../../services/trading-page');
 require('../../session/page')({
@@ -27,10 +28,10 @@ require('../../session/page')({
           .filter((item) => !seen.has(item.usageId))
           .map((item) => ({
             ...item,
-            usedAtText: api.displayTime(item.usedAt),
-            returnedAtText: api.displayTime(item.returnedAt),
+            usedAtText: displayMinute(item.usedAt),
+            returnedAtText: displayMinute(item.returnedAt),
             discount: api.money(item.discountFen),
-            label: api.labels[item.status] || item.status,
+            label: api.labels[item.status] || "状态待核实",
           }))
       );
       const exhausted =

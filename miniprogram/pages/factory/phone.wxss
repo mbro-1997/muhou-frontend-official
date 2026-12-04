@@ -1,1 +1,2 @@
-@import "common.wxss";
+@import "onboarding.wxss";
+.phone-capability { padding-top:14px; }

@@ -3,6 +3,12 @@ const api = require("../../services/props");
 require("../../session/page")({
   data: {
     skuId: "",
+    status: "",
+    statuses: [
+      { code: "", label: "全部" }, { code: "pending", label: "待审核" },
+      { code: "approved", label: "已通过" }, { code: "rejected", label: "未通过" },
+      { code: "cancelled", label: "已撤回" },
+    ],
     items: [],
     message: "",
     busy: false,
@@ -23,6 +29,7 @@ require("../../session/page")({
         "me/prop-reviews?" +
           api.query({
             skuId: this.data.skuId,
+            auditStatus: this.data.status,
             page: this.data.page,
           }),
       );
@@ -32,7 +39,7 @@ require("../../session/page")({
           ...minuteFields(x, ["submittedAt"]),
           rowKey: x.sourceType + x.id,
           state: api.names[x.auditStatus],
-          action: api.names[x.actionType],
+          action: api.names[x.actionType || x.adjustmentType],
         })),
         total: p.total,
       });
@@ -41,6 +48,12 @@ require("../../session/page")({
     } finally {
       if(round===this.listRound)this.setData({ busy: false });
     }
+  },
+  filterStatus(e) {
+    const status = e.currentTarget.dataset.value;
+    if (status === this.data.status) return;
+    this.setData({ status, page: 1 });
+    return this.load();
   },
   open(e) {
     wx.navigateTo({

@@ -1,2 +1,27 @@
-<import src="details.wxml"/><view class="factory-page" bindtouchstart="activity"><view wx:if="{{busy && !label && !message}}" class="mj-read-state"><mj-loading label="正在读取审核状态"/></view><view class="hero"><view class="heading">{{label}}</view><view class="muted">{{mode === 'change' ? '工厂资料变更' : '工厂入驻申请'}}</view></view><view class="feedback" wx:if="{{message}}">{{message}}</view><view class="card" wx:if="{{application}}"><view>申请编号：{{application.applicationNo}}</view><view class="note">提交时间：{{application.submittedAtText}}</view><view wx:if="{{application.reviewedAtText}}">审核时间：{{application.reviewedAtText}}</view><view wx:if="{{application.rejectReason}}" class="feedback">驳回原因：{{application.rejectReason}}</view><view class="note" wx:if="{{application.auditStatus === 'pending'}}">资料审核中，请耐心等待。当前申请只读，不可重复新建。</view><button wx:if="{{application.previousApplicationId}}" bindtap="history">查看上一份申请</button></view><template wx:if="{{fields}}" is="factory-details" data="{{fields}}"/><button class="primary" wx:if="{{application.auditStatus === 'rejected' && !historyId}}" bindtap="edit">修改后重新提交</button><button wx:if="{{application.auditStatus === 'approved'}}" bindtap="profile">查看当前工厂资料</button><button bindtap="load" loading="{{busy && !returnRefresh}}">刷新审核结果</button></view>
-<navigator wx:if="{{mode==='onboarding' && application.id}}" url="/pages/service/index?type=factory_onboarding&id={{application.id}}">咨询入驻申请 ›</navigator>
+<import src="details.wxml"/>
+<view class="factory-page onboarding has-footer" bindtouchstart="activity">
+  <view wx:if="{{busy && !label && !message}}" class="mj-read-state"><mj-loading label="正在读取审核状态"/></view>
+  <view class="warm-head audit-head" wx:if="{{label}}">
+    <view><view class="heading">{{label}}</view><view class="muted">{{mode==='change'?'工厂资料变更':'工厂入驻申请'}}{{application.submittedAtText?' · 提交于 '+application.submittedAtText:''}}</view></view>
+    <mj-status-tag wx:if="{{application}}" code="{{application.auditStatus}}" label="{{badge}}"/>
+  </view>
+  <view class="feedback" wx:if="{{message}}">{{message}}</view>
+  <block wx:if="{{application}}">
+    <view wx:if="{{application.rejectReason}}" class="audit-reason">驳回原因　{{application.rejectReason}}</view>
+    <view class="card">
+      <view class="section-title">申请记录</view>
+      <view class="record-row"><text>申请编号</text><view class="record-copy"><text>{{shortNo}}</text><button size="mini" bindtap="copyNumber">复制</button></view></view>
+      <view class="record-row"><text>提交时间</text><text>{{application.submittedAtText}}</text></view>
+      <view wx:if="{{application.reviewedAtText || application.auditStatus==='pending'}}" class="record-row"><text>审核时间</text><text>{{application.reviewedAtText || '待审核'}}</text></view>
+      <button wx:if="{{application.previousApplicationId}}" class="sub-action" bindtap="history">查看上一份申请</button>
+    </view>
+  </block>
+  <template wx:if="{{fields}}" is="factory-details" data="{{fields, creditText, phoneText}}"/>
+  <view wx:if="{{mode==='onboarding' && application.id}}" class="card contact-card"><button open-type="contact" session-from="{{application.applicationNo}}">对审核有疑问？联系平台客服 ›</button><navigator url="/pages/service/index?type=factory_onboarding&id={{application.id}}">查看申请咨询进度 ›</navigator></view>
+  <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions onboard-footer">
+
+    <button wx:if="{{application.auditStatus==='approved'}}" class="sub-action" bindtap="profile">查看当前资料</button>
+    <button class="{{application.auditStatus==='rejected' && !historyId ? 'sub-action':'primary'}}" bindtap="load" loading="{{busy && !returnRefresh}}">刷新审核结果</button>
+    <button wx:if="{{application.auditStatus==='rejected' && !historyId}}" class="primary" bindtap="edit">修改资料并重提</button>
+  </view></mj-bottom-bar>
+</view>

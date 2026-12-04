@@ -1,0 +1,2 @@
+<view wx:if="{{reserveSpace}}" class="spacer" aria-hidden="true"/>
+<view class="bar"><slot/></view>

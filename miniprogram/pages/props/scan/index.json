@@ -1,6 +1,8 @@
 {
+  "navigationBarBackgroundColor": "#fff6c2",
   "navigationBarTitleText": "扫描道具标签",
   "usingComponents": {
-    "login-sheet": "/components/login-sheet/index"
+    "login-sheet": "/components/login-sheet/index",
+    "prop-code": "/components/prop-code/index"
   }
 }

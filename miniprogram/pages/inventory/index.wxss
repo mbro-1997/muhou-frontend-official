@@ -1,3 +1,8 @@
 @import "../props/common.wxss";
 
 .prop-page { padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
+
+.prop-page .panel.warm-hero { background: linear-gradient(180deg, var(--mj-warm-header) 0%, var(--mj-canvas) 68%, var(--mj-canvas) 100%); flex: none; }
+.prop-page .record-link { height: 36px; border-radius: 999px; border: 1px solid var(--mj-line); background: var(--mj-paper); font-size: 13px; font-weight: 600; }
+
+.prop-page .record-link { width:100%; margin:0; display:flex; align-items:center; justify-content:center; min-height:40px; padding:0 6px; line-height:1.4; }

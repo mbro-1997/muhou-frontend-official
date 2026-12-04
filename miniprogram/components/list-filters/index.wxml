@@ -1,9 +1,9 @@
-<view class="filter-set {{fieldMode ? 'field-mode' : ''}}">
+<view class="filter-set {{compactSearch ? 'compact-search' : ''}} {{fieldMode ? 'field-mode' : ''}}">
   <view wx:if="{{open >= 0}}" class="dismiss" catchtap="close" aria-hidden="true"></view>
   <view class="selectors {{stacked || filters.length === 1 ? 'single' : ''}} {{trailingSelector ? 'with-trailing' : ''}} {{open >= 0 ? 'expanded' : ''}}">
     <button wx:for="{{filters}}" wx:key="key" class="selector {{open === index ? 'active' : ''}} {{quiet ? 'quiet' : ''}}"
       data-index="{{index}}" disabled="{{disabled}}" catchtap="toggle" aria-expanded="{{open === index}}" aria-label="{{item.title ? item.title + '，' : ''}}{{labels[index]}}">
-      <text wx:if="{{item.title}}" class="label">{{item.title}}</text><view class="value"><text class="selected-label">{{labels[index]}}</text><view class="arrow"></view></view>
+      <text wx:if="{{item.title && !compactSearch}}" class="label">{{item.title}}</text><view class="value"><text class="selected-label">{{labels[index]}}</text><view class="arrow"></view></view>
     </button>
     <view wx:if="{{trailingSelector}}" class="selector-end"><slot name="selector-end"/></view>
     <scroll-view wx:if="{{open >= 0}}" scroll-y class="options {{above ? 'above' : ''}}" style="height:{{panelHeight}}px">

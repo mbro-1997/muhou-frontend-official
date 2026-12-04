@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
@@ -6,7 +8,6 @@ import DeskQueueMetrics from "../../components/DeskQueueMetrics.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import DeskPanel from "../../components/DeskPanel.vue";
 import ReturnWarnings from "../fulfillment/ReturnWarnings.vue";
-import "./trading.css";
 import { ref, computed, onMounted } from "vue";
 import { api } from "../../api/http";
 import { useRoute } from "vue-router";
@@ -247,7 +248,7 @@ function resetFilters() {
       }}
     </h1>
     <div class="sub">
-      按原交易记录核对金额、状态与来源。资金结果由后台按原渠道号恢复，管理端不改款、不重新发起退款。
+      {{ kind === "merchants" ? "只读核对二级商户账户资料与最近渠道同步结果。无法核实时显示待核实，不由管理员审批开通。" : "按原交易记录核对金额、状态与来源。资金结果按原渠道号核实。" }}
     </div>
     <div v-if="!permitted" class="notice">当前账号无此菜单权限。</div>
     <template v-else>
@@ -309,82 +310,84 @@ function resetFilters() {
             </el-form-item>
           </DeskFilters>
           <div class="panel">
-            <DeskTable
+            <DeskTable :action-width="104"
               v-if="kind === 'orders'"
               :data="orders"
               :empty-text="busy ? '正在读取…' : message ? '读取失败' : '当前条件暂无记录。'">
-              <el-table-column label="订单编号" min-width="138" prop="orderNo" />
+              <el-table-column label="订单编号" min-width="138">
+                <template #default="{ row }"><DeskCode :value="row.orderNo" /></template>
+              </el-table-column>
               <el-table-column label="用户" min-width="86">
-                <template #default>未提供</template>
+                <template #default><span class="desk-missing">—</span></template>
               </el-table-column>
               <el-table-column label="工厂" min-width="94" prop="factoryName" />
-              <el-table-column label="租期" min-width="94">
+              <el-table-column label="租期" min-width="224">
                 <template #default="{ row }">{{ row.startDate }} 至 {{ row.endDate }}</template>
               </el-table-column>
-              <el-table-column label="租金实付" min-width="138">
+              <el-table-column align="right" label="租金实付" min-width="138">
                 <template #default="{ row }">¥{{ money(row.amounts.rentCashFen) }}</template>
               </el-table-column>
-              <el-table-column label="押金" min-width="94">
+              <el-table-column align="right" label="押金" min-width="94">
                 <template #default="{ row }">¥{{ money(row.amounts.depositFen) }}</template>
               </el-table-column>
               <el-table-column label="履约阶段" min-width="102">
                 <template #default="{ row }">
-                  {{ row.fulfillmentStage ? labels[row.fulfillmentStage] || row.fulfillmentStage : "未提供" }}
+                  <StatusTag :code="row.fulfillmentStage" :label="labels[row.fulfillmentStage]" />
                 </template>
               </el-table-column>
               <el-table-column label="更新时间" min-width="108">
-                <template #default>未提供</template>
+                <template #default><span class="desk-missing">—</span></template>
               </el-table-column>
               <el-table-column label="订单状态" min-width="94">
                 <template #default="{ row }">
-                  {{ labels[row.displayStatus] || row.displayStatus }}
+                  <StatusTag :code="row.displayStatus" :label="labels[row.displayStatus]" />
                   <small v-if="row.displayStatus === 'terminated' && row.refundStatus !== 'none'">
                     · {{ refundLabel(row.refundStatus) }}
                   </small>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-                <template #default="{ row }">
-                  <el-button @click="open(row.id)" :disabled="busy" size="small" link class="desk-row-link">
-                    查看详情
-                  </el-button>
-                </template>
-              </el-table-column>
+              <template #actions="{ row }">
+                <el-button @click="open(row.id)" :disabled="busy" size="small" link class="desk-row-link">
+                  查看详情
+                </el-button>
+              </template>
             </DeskTable>
-            <DeskTable
+            <DeskTable :action-width="104"
               v-else-if="kind === 'payments'"
               :data="payments"
               :empty-text="busy ? '正在读取…' : message ? '读取失败' : '当前条件暂无记录。'">
-              <el-table-column label="支付编号" min-width="138" prop="paymentNo" />
-              <el-table-column label="应付" min-width="94">
+              <el-table-column label="支付编号" min-width="138">
+                <template #default="{ row }"><DeskCode :value="row.paymentNo" /></template>
+              </el-table-column>
+              <el-table-column align="right" label="应付" min-width="94">
                 <template #default="{ row }">¥{{ money(row.payableFen) }}</template>
               </el-table-column>
-              <el-table-column label="实收" min-width="94">
+              <el-table-column align="right" label="实收" min-width="94">
                 <template #default="{ row }">¥{{ money(row.paidFen) }}</template>
               </el-table-column>
               <el-table-column label="已退" min-width="94">
                 <template #default="{ row }">¥{{ money(row.refundedFen) }}</template>
               </el-table-column>
               <el-table-column label="状态" min-width="94">
-                <template #default="{ row }">{{ labels[row.status] }}</template>
+                <template #default="{ row }"><StatusTag :code="row.status" :label="labels[row.status]" /></template>
               </el-table-column>
-              <el-table-column label="付款 / 核实时刻" min-width="138">
-                <template #default="{ row }">{{ time(row.paidAt) }} / {{ time(row.lastCheckedAt) }}</template>
+              <el-table-column label="付款 / 核实时刻" min-width="215">
+                <template #default="{ row }"><span class="time-pair">{{ time(row.paidAt) }}<br />{{ time(row.lastCheckedAt) }}</span></template>
               </el-table-column>
-              <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-                <template #default="{ row }">
-                  <el-button @click="open(row.id)" :disabled="busy" size="small" link class="desk-row-link">
-                    资金追溯
-                  </el-button>
-                </template>
-              </el-table-column>
+              <template #actions="{ row }">
+                <el-button @click="open(row.id)" :disabled="busy" size="small" link class="desk-row-link">
+                  资金追溯
+                </el-button>
+              </template>
             </DeskTable>
-            <DeskTable
+            <DeskTable :action-width="104"
               v-else-if="kind === 'refunds'"
               :data="refunds"
               :empty-text="busy ? '正在读取…' : message ? '读取失败' : '当前条件暂无记录。'">
-              <el-table-column label="退款编号" min-width="138" prop="refundNo" />
-              <el-table-column label="业务对象" min-width="94">
+              <el-table-column label="退款编号" min-width="138">
+                <template #default="{ row }"><DeskCode :value="row.refundNo" /></template>
+              </el-table-column>
+              <el-table-column label="业务对象" min-width="208">
                 <template #default="{ row }">
                   {{
                     row.businessType === "custom_order"
@@ -393,13 +396,13 @@ function resetFilters() {
                       ? "租赁订单"
                       : "未成单批次"
                   }}
-                  <small>{{ row.businessId }}</small>
+                  <small><DeskCode :value="row.businessId" /></small>
                 </template>
               </el-table-column>
-              <el-table-column label="租金 / 定制商品" min-width="94">
+              <el-table-column align="right" label="租金 / 定制商品" min-width="94">
                 <template #default="{ row }">¥{{ money(row.goodsFen ?? row.rentFen) }}</template>
               </el-table-column>
-              <el-table-column label="押金" min-width="94">
+              <el-table-column align="right" label="押金" min-width="94">
                 <template #default="{ row }">¥{{ money(row.depositFen) }}</template>
               </el-table-column>
               <el-table-column label="运费" min-width="94">
@@ -409,46 +412,44 @@ function resetFilters() {
                 <template #default="{ row }">¥{{ money(row.totalFen) }}</template>
               </el-table-column>
               <el-table-column label="状态" min-width="94">
-                <template #default="{ row }">{{ labels[row.status] }}</template>
+                <template #default="{ row }"><StatusTag :code="row.status" :label="labels[row.status]" /></template>
               </el-table-column>
-              <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-                <template #default="{ row }">
-                  <el-button @click="open(row.id)" :disabled="busy" size="small" link class="desk-row-link">
-                    查看详情
-                  </el-button>
-                </template>
-              </el-table-column>
+              <template #actions="{ row }">
+                <el-button @click="open(row.id)" :disabled="busy" size="small" link class="desk-row-link">
+                  查看详情
+                </el-button>
+              </template>
             </DeskTable>
-            <DeskTable
+            <DeskTable :action-width="104"
               v-else
               :data="merchants"
               :empty-text="busy ? '正在读取…' : message ? '读取失败' : '当前条件暂无记录。'">
-              <el-table-column label="工厂 ID" min-width="138" prop="factoryId" />
+              <el-table-column label="工厂 ID" min-width="138">
+                <template #default="{ row }"><DeskCode :value="row.factoryId" /></template>
+              </el-table-column>
               <el-table-column label="收款主体" min-width="94" prop="subjectName" />
               <el-table-column label="二级商户号" min-width="94">
                 <template #default="{ row }">{{ row.subMerchantMasked || "尚未取得" }}</template>
               </el-table-column>
               <el-table-column label="账户状态" min-width="94">
-                <template #default="{ row }">{{ labels[row.accountStatus] }}</template>
+                <template #default="{ row }"><StatusTag :code="row.accountStatus" :label="labels[row.accountStatus]" /></template>
               </el-table-column>
               <el-table-column label="分账能力" min-width="94">
-                <template #default="{ row }">{{ labels[row.profitSharingStatus] }}</template>
+                <template #default="{ row }"><StatusTag :code="row.profitSharingStatus" :label="labels[row.profitSharingStatus]" /></template>
               </el-table-column>
               <el-table-column label="最近同步" min-width="138">
                 <template #default="{ row }">{{ time(row.lastSyncedAt) }}</template>
               </el-table-column>
-              <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-                <template #default="{ row }">
-                  <el-button
-                    @click="open(row.factoryId)"
-                    :disabled="busy"
-                    size="small"
-                    link
-                    class="desk-row-link">
-                    查看账户
-                  </el-button>
-                </template>
-              </el-table-column>
+              <template #actions="{ row }">
+                <el-button
+                  @click="open(row.factoryId)"
+                  :disabled="busy"
+                  size="small"
+                  link
+                  class="desk-row-link">
+                  查看账户
+                </el-button>
+              </template>
             </DeskTable>
           </div>
           <DeskPager :page="page" :total="total" :busy="busy" @turn="paginate" />
@@ -472,10 +473,10 @@ function resetFilters() {
               <h2>订单与责任</h2>
               <dl>
                 <dt>订单编号</dt>
-                <dd>{{ order.orderNo }}</dd>
+                <dd><DeskCode :value="order.orderNo" /></dd>
                 <dt>工厂 / 状态</dt>
                 <dd>
-                  {{ order.factoryName }} · {{ labels[order.displayStatus] }}
+                  {{ order.factoryName }} · <StatusTag :code="order.displayStatus" :label="labels[order.displayStatus]" />
                   <small v-if="order.displayStatus === 'terminated' && order.refundStatus !== 'none'">
                     · {{ refundLabel(order.refundStatus) }}
                   </small>
@@ -483,7 +484,7 @@ function resetFilters() {
                 <dt>租期</dt>
                 <dd>{{ order.startDate }} 至 {{ order.endDate }}</dd>
                 <dt>原批次 / 支付</dt>
-                <dd>{{ order.batchId }} / {{ order.paymentId }}</dd>
+                <dd><DeskCode :value="order.batchId" /> / <DeskCode :value="order.paymentId" /></dd>
                 <dt>接单截止 / 接单</dt>
                 <dd>{{ time(order.acceptDeadlineAt) }} / {{ time(order.acceptedAt) }}</dd>
                 <dt>收货人</dt>
@@ -520,17 +521,17 @@ function resetFilters() {
               <h2>道具快照</h2>
               <DeskTable :data="order.items" empty-text="暂无记录">
                 <el-table-column label="道具" min-width="94" prop="name" />
-                <el-table-column label="数量" min-width="94" prop="quantity" />
-                <el-table-column label="原租金" min-width="94">
+                <el-table-column align="right" label="数量" min-width="94" prop="quantity" />
+                <el-table-column align="right" label="原租金" min-width="94">
                   <template #default="{ row: item }">{{ money(item.rentOriginalFen) }}</template>
                 </el-table-column>
                 <el-table-column label="优惠" min-width="94">
                   <template #default="{ row: item }">{{ money(item.couponDiscountFen) }}</template>
                 </el-table-column>
-                <el-table-column label="现金租金" min-width="94">
+                <el-table-column align="right" label="现金租金" min-width="94">
                   <template #default="{ row: item }">{{ money(item.rentCashFen) }}</template>
                 </el-table-column>
-                <el-table-column label="押金" min-width="94">
+                <el-table-column align="right" label="押金" min-width="94">
                   <template #default="{ row: item }">{{ money(item.depositFen) }}</template>
                 </el-table-column>
                 <el-table-column label="运输要求" min-width="94">
@@ -567,7 +568,7 @@ function resetFilters() {
               <h2>原支付与批次</h2>
               <dl>
                 <dt>支付编号</dt>
-                <dd>{{ payment.payment.paymentNo }}</dd>
+                <dd><DeskCode :value="payment.payment.paymentNo" /></dd>
                 <dt>付款来源</dt>
                 <dd>
                   {{
@@ -578,12 +579,12 @@ function resetFilters() {
                       custom_order_full_payment: "定制全款",
                     }[payment.scene]
                   }}
-                  {{ payment.customOrderId || payment.extensionId || payment.receivableId }}
+                  <DeskCode :value="payment.customOrderId || payment.extensionId || payment.receivableId" />
                 </dd>
                 <dt v-if="payment.batch">批次 / 清单</dt>
-                <dd v-if="payment.batch">{{ payment.batch.batchNo }} / {{ payment.batch.checklistId }}</dd>
+                <dd v-if="payment.batch"><DeskCode :value="payment.batch.batchNo" /> / <DeskCode :value="payment.batch.checklistId" /></dd>
                 <dt>支付状态</dt>
-                <dd>{{ labels[payment.payment.status] }}</dd>
+                <dd><StatusTag :code="payment.payment.status" :label="labels[payment.payment.status]" /></dd>
                 <dt>应付 / 实收 / 已退</dt>
                 <dd>
                   ¥{{ money(payment.payment.payableFen) }} / {{ money(payment.payment.paidFen) }} /
@@ -605,9 +606,9 @@ function resetFilters() {
                       :to="{ path: '/operations/coupons', query: { usageId: payment.couponUsageId } }">
                       查看冻结分摊
                     </RouterLink>
-                    <span v-else>{{ payment.couponUsageId || "未使用" }}</span>
+                    <span v-else><DeskCode :value="payment.couponUsageId || '未使用'" /></span>
                     ·
-                    {{ labels[payment.batch.couponReturn.status] }}
+                    <StatusTag :code="payment.batch.couponReturn.status" :label="labels[payment.batch.couponReturn.status]" />
                   </dd>
                 </template>
               </dl>
@@ -617,26 +618,26 @@ function resetFilters() {
               <DeskTable :data="payment.suborders" empty-text="暂无记录">
                 <el-table-column label="工厂 / 订单" min-width="94">
                   <template #default="{ row: sub }">
-                    {{ sub.factoryId }} · {{ sub.orderId || payment.customOrderId || "未成单" }}
+                    <DeskCode :value="sub.factoryId" /> · <DeskCode :value="sub.orderId || payment.customOrderId || '未成单'" />
                   </template>
                 </el-table-column>
                 <el-table-column label="原渠道单 / 交易号" min-width="94">
                   <template #default="{ row: sub }">
-                    {{ sub.channelTradeNo }} · {{ sub.channelTransactionId || "未取得" }}
+                    <DeskCode :value="sub.channelTradeNo" /> · <DeskCode :value="sub.channelTransactionId || '未取得'" />
                   </template>
                 </el-table-column>
-                <el-table-column label="应付 / 实收 / 已退" min-width="94">
+                <el-table-column align="right" label="应付 / 实收 / 已退" min-width="94">
                   <template #default="{ row: sub }">
                     {{ money(sub.payableFen) }} / {{ money(sub.paidFen) }} / {{ money(sub.refundedFen) }}
                   </template>
                 </el-table-column>
                 <el-table-column label="支付 / 资金状态" min-width="94">
                   <template #default="{ row: sub }">
-                    {{ labels[sub.paymentStatus] || sub.paymentStatus }} /
-                    {{ labels[sub.fundsStatus] || sub.fundsStatus }}
+                    <StatusTag :code="sub.paymentStatus" :label="labels[sub.paymentStatus]" /> /
+                    <StatusTag :code="sub.fundsStatus" :label="labels[sub.fundsStatus]" />
                   </template>
                 </el-table-column>
-                <el-table-column label="实付 / 冻结截止" min-width="138">
+                <el-table-column align="right" label="实付 / 冻结截止" min-width="138">
                   <template #default="{ row: sub }">
                     {{ time(sub.paidAt) }} · {{ time(sub.freezeExpireAt) }}
                   </template>
@@ -663,9 +664,9 @@ function resetFilters() {
               <h2>原退款义务</h2>
               <p v-if="!payment.refunds.length">暂无退款。</p>
               <dl v-for="item in payment.refunds" :key="item.id">
-                <dt>{{ item.refundNo }}</dt>
+                <dt><DeskCode :value="item.refundNo" /></dt>
                 <dd>
-                  ¥{{ money(item.totalFen) }} · {{ labels[item.status] }} ·
+                  ¥{{ money(item.totalFen) }} · <StatusTag :code="item.status" :label="labels[item.status]" /> ·
                   {{
                     item.businessType === "custom_order"
                       ? "定制订单"
@@ -682,7 +683,7 @@ function resetFilters() {
               <h2>退款与原来源</h2>
               <dl>
                 <dt>退款编号</dt>
-                <dd>{{ refund.refund.refundNo }}</dd>
+                <dd><DeskCode :value="refund.refund.refundNo" /></dd>
                 <dt>来源</dt>
                 <dd>
                   {{
@@ -692,10 +693,10 @@ function resetFilters() {
                       ? "未成单批次"
                       : "租赁订单"
                   }}
-                  · {{ refund.refund.businessId }}
+                  · <DeskCode :value="refund.refund.businessId" />
                 </dd>
                 <dt>原支付 / 子单</dt>
-                <dd>{{ refund.refund.paymentId }} / {{ refund.refund.suborderId }}</dd>
+                <dd><DeskCode :value="refund.refund.paymentId" /> / <DeskCode :value="refund.refund.suborderId" /></dd>
                 <dt>{{ refund.refund.goodsFen !== undefined ? "定制商品" : "租金" }} / 押金 / 运费</dt>
                 <dd>
                   ¥{{ money(refund.refund.goodsFen ?? refund.refund.rentFen) }} /
@@ -703,11 +704,11 @@ function resetFilters() {
                   {{ money(refund.refund.freightFen) }}
                 </dd>
                 <dt>应退合计 / 状态</dt>
-                <dd>¥{{ money(refund.refund.totalFen) }} · {{ labels[refund.refund.status] }}</dd>
+                <dd>¥{{ money(refund.refund.totalFen) }} · <StatusTag :code="refund.refund.status" :label="labels[refund.refund.status]" /></dd>
                 <dt>原渠道退款号</dt>
-                <dd>{{ refund.channelOutRefundNo }}</dd>
+                <dd><DeskCode :value="refund.channelOutRefundNo" /></dd>
                 <dt>微信退款号</dt>
-                <dd>{{ refund.channelRefundId || "尚未取得" }}</dd>
+                <dd><DeskCode :value="refund.channelRefundId || '尚未取得'" /></dd>
                 <dt>成功时间</dt>
                 <dd>{{ time(refund.refund.successAt) }}</dd>
                 <dt>原因 / 错误</dt>
@@ -716,7 +717,7 @@ function resetFilters() {
                 <dd>{{ time(refund.lastCheckedAt) }} / {{ refund.attemptCount }}</dd>
                 <dt>返券状态</dt>
                 <dd>
-                  {{ labels[refund.refund.couponReturn.status] }} ·
+                  <StatusTag :code="refund.refund.couponReturn.status" :label="labels[refund.refund.couponReturn.status]" /> ·
                   {{ time(refund.refund.couponReturn.validUntil) }}
                 </dd>
               </dl>
@@ -726,11 +727,11 @@ function resetFilters() {
             <h2>收款账户</h2>
             <dl>
               <dt>工厂 / 主体</dt>
-              <dd>{{ merchant.factoryId }} · {{ merchant.subjectName }}</dd>
+              <dd><DeskCode :value="merchant.factoryId" /> · {{ merchant.subjectName }}</dd>
               <dt>二级商户号</dt>
               <dd>{{ merchant.subMerchantMasked || "尚未取得" }}</dd>
               <dt>账户 / 分账</dt>
-              <dd>{{ labels[merchant.accountStatus] }} / {{ labels[merchant.profitSharingStatus] }}</dd>
+              <dd><StatusTag :code="merchant.accountStatus" :label="labels[merchant.accountStatus]" /> / <StatusTag :code="merchant.profitSharingStatus" :label="labels[merchant.profitSharingStatus]" /></dd>
               <dt>最近同步</dt>
               <dd>{{ time(merchant.lastSyncedAt) }}</dd>
               <dt>办理状态</dt>

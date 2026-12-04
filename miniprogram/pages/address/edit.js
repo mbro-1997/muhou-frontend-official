@@ -18,6 +18,7 @@ require("../../session/page")({
     message: "",
   },
   async onLoad(q) {
+    wx.setNavigationBarTitle({ title: q.id ? "编辑地址" : "新增地址" });
     if (!q.id) return;
     this.setData({ id: q.id });
     await ui.run(this, async () => {

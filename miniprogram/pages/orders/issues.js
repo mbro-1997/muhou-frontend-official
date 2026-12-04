@@ -1,3 +1,4 @@
+const { displayMinute } = require('../../services/display-time');
 const { hint, ValidationError } = require("../../services/form-error");
 const successToast = require("../../services/success-toast");
 const api = require('../../services/trading');
@@ -9,7 +10,7 @@ const labels = { submitted:'已上报', processing:'处理中', waiting_evidence
 function present(issue) {
   const progress={pending:'待提交退款',processing:'退款中',success:'退款成功',failed:'退款待处理',cancelled:'已撤销'};
   const refunds=issue.plan ? issue.plan.refunds.map(r=>({...r,amount:api.money(r.amountFen),label:progress[r.status]})) : [];
-  return { ...issue, refunds, statusText: labels[issue.status], createdText: api.displayTime(issue.createdAt),
+  return { ...issue, refunds, statusText: labels[issue.status], createdText: displayMinute(issue.createdAt),
     canSupplement: issue.availableActions.includes('supplement') };
 }
 require('../../session/page')({

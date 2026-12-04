@@ -1,0 +1,28 @@
+// 展示值以元为单位，保留有角分的原始精度。
+function amount(value) {
+  if (value == null) return '';
+  var text = '' + value;
+  return text.slice(-3) === '.00' ? text.slice(0, -3) : text;
+}
+function tail(value) { return value ? ('' + value).slice(-4) : ''; }
+function shortDate(value) { return value ? value.slice(5, 10) : ''; }
+function region(value) {
+  if (!value) return '';
+  var parts = ('' + value).split(getRegExp(' +'));
+  if (parts.length > 1 && parts[0] === parts[1]) parts.shift();
+  return parts.join(' ');
+}
+function phone(value) {
+  return (value || '').replace(getRegExp('^(1[0-9]{2})[0-9]{4}([0-9]{4})$'), '$1****$2');
+}
+function shortId(value) {
+  var text = value ? '' + value : '';
+  return text.length > 12 ? text.slice(0, 4) + '…' + text.slice(-4) : text;
+}
+function money(value) {
+  var parts = amount(value).split('.');
+  parts[0] = parts[0].replace(getRegExp('([0-9])(?=([0-9]{3})+$)', 'g'), '$1,');
+  return parts.join('.');
+}
+module.exports = { amount: amount, tail: tail, shortDate: shortDate, region: region,
+  phone: phone, shortId: shortId, money: money };

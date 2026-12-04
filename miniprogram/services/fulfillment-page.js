@@ -3,6 +3,7 @@ const evidencePhotos = require('./evidence-photos');
 const { hint, ValidationError } = require("./form-error");
 const api = require('./trading');
 const ui = require('./trading-page');
+const { displayMinute, displaySecond } = require('./display-time');
 const materials = require('./verification');
 const session = require('../session/storage');
 
@@ -14,7 +15,7 @@ const titles = {
   complete: '核验结果',
   history: '履约记录',
 };
-const stageFilters = [{ key: "view", title: "履约阶段", options: Object.entries(titles).map(([code, label]) => ({ code, label })) }];
+const stages = Object.entries(titles).map(([code, label]) => ({ code, label }));
 const nodes = {
   outbound: 'outbound',
   receipt: 'receipt_check',
@@ -58,7 +59,7 @@ function initialView(f) {
   return f.outbound.outboundAt ? 'receipt' : 'outbound';
 }
 function formFor(view, root) {
-  const at = root.sentAt || root.expectedArrivalAt || '';
+  const at = displayMinute(root.sentAt || root.expectedArrivalAt);
   return {
     handoverMethod: '', disputed: false,
     remark: root.remark || '',
@@ -66,14 +67,13 @@ function formFor(view, root) {
     carrierName: root.carrierName || '',
     date: at.slice(0, 10),
     time: at.slice(11, 16),
-    seconds: at.slice(17,23) || '00',
   };
 }
-function handoverTime(date,minute,seconds='00') {
-  if(!date || !minute)return null;
-  const parts=String(seconds || '00').trim().match(/^([0-5]?\d)(?:\.(\d{1,3}))?$/);
-  if(!parts)return null;
-  return date+'T'+minute+':'+parts[1].padStart(2,'0')+'.'+(parts[2] || '').padEnd(3,'0')+'+08:00';
+function handoverTime(date, minute, original) {
+  if (!date || !minute) return null;
+  // 只改备注时保留旧记录真实的交接时刻；新选择的时间精确到分钟。
+  if (original && displayMinute(original) === date + ' ' + minute) return original;
+  return date + 'T' + minute + ':00.000+08:00';
 }
 function queryPage(path, page) {
   return (
@@ -187,7 +187,8 @@ module.exports = function fulfillmentPage(factory) {
       view: '',
       returnItems: false,
       factory,
-      stageFilters,
+      stages,
+      feeExpanded: false,
       photoFilters: [{"key": "photoKind", "title": "照片类型", "options": [{"code": "outbound", "label": "出库照片"}, {"code": "handover", "label": "交接照片"}]}],
       detail: null,
       context: null,
@@ -213,20 +214,30 @@ module.exports = function fulfillmentPage(factory) {
     },
     feeModel(fee) {
       if (!fee) return null;
-      const labels={awaiting_handover:'待核实交接',pending_review:'待平台核定',effective:'已核定'};
-      const amount=v=>v==null?'待核定':'¥'+api.money(v);
-      const methodLabels={carrier:'实际交运',self_delivery:'实际开始自送',factory_pickup:'工厂实际接走'};
-      return {...fee, label:labels[fee.status], method:methodLabels[fee.handoverMethod] || '实际交接', at:fee.handoverAt?api.displayTime(fee.handoverAt):'待核实',
-        elapsed:fee.elapsedMs==null?'待核实':fee.elapsedMs/1000+' 秒',
-        rent:amount(fee.rentFen), cap:amount(fee.capFen), liability:amount(fee.liabilityFen),
-        rentOffset:amount(fee.rentOffsetFen), liabilityOffset:amount(fee.liabilityOffsetFen),
-        rentDue:amount(fee.rentDueFen), liabilityDue:amount(fee.liabilityDueFen), rentPaid:amount(fee.rentPaidFen),
-        liabilityPaid:amount(fee.liabilityPaidFen), remaining:amount(fee.availableDepositFen)};
+      const feeLabels = { awaiting_handover: '待核实交接', pending_review: '待平台核定', effective: '已核定' };
+      const methods = { carrier: '实际交运', self_delivery: '实际开始自送', factory_pickup: '工厂实际接走' };
+      const amount = fen => fen == null ? '待核定' : '¥' + api.money(fen).replace(/\.00$/, '');
+      const fields = [
+        ['rentFen', fee.status === 'effective' ? '逾期租金' : '预估租金'],
+        ['capFen', '责任扣款上限'], ['liabilityFen', '核定责任扣款'],
+        ['rentOffsetFen', '租金 · 押金抵扣'], ['rentDueFen', '租金 · 应补'], ['rentPaidFen', '租金 · 已补'],
+        ['liabilityOffsetFen', '责任扣款 · 押金抵扣'], ['liabilityDueFen', '责任扣款 · 应补'],
+        ['liabilityPaidFen', '责任扣款 · 已补'], ['availableDepositFen', '可用押金'],
+      ];
+      return {
+        ...fee, label: feeLabels[fee.status] || '待核定', method: methods[fee.handoverMethod] || '实际交接',
+        at: displaySecond(fee.handoverAt) || '待核实',
+        liability: amount(fee.liabilityFen),
+        excludedSeconds: Math.ceil(fee.excludedMs / 1000),
+        elapsed: fee.elapsedMs == null ? '待核实' : fee.elapsedMs > 0 ? '逾期 ' + Math.ceil(fee.elapsedMs / 1000) + ' 秒' : '按时归还',
+        breakdown: fields.map(([field, label]) => ({ label, value: amount(fee[field]) })),
+      };
     },
+    toggleFeeDetails() { this.setData({ feeExpanded: !this.data.feeExpanded }); },
     recordPickup() {
       return ui.act(this,async current=>{
         const {form,fee}=this.data;
-        const at=handoverTime(form.actualDate,form.actualTime,form.actualSeconds);
+        const at=handoverTime(form.actualDate,form.actualTime);
         if(!this.data.canRecordPickup || !at || !blank(form.actualBasis))
           throw new ValidationError('请填实际接走的北京时间和交接依据');
         if(!await ui.confirm('已从买家处接走？','请核对实际接走时间及依据。'))return;
@@ -239,6 +250,7 @@ module.exports = function fulfillmentPage(factory) {
       this.rootPath =
         '/api/me/' + (factory ? 'factory-orders/' : 'rental-orders/') + q.id;
       this.slot = 'fulfillment:' + (factory ? 'factory:' : 'buyer:') + q.id;
+      this.openReportOnLoad = !factory && q.report === '1';
       const returnItems = q.view === 'returnItems';
       this.setData({ id: q.id, returnItems, view: returnItems ? 'returnCheck' : titles[q.view] ? q.view : '' });
     },
@@ -307,9 +319,12 @@ module.exports = function fulfillmentPage(factory) {
         'closedAt',
         'outboundAt',
       ])
-        dates[key] = api.displayTime(model.root[key]);
+        dates[key] = displaySecond(model.root[key]);
+      const fee = this.feeModel(order.disputes?.overdueFee);
       this.setData({
-        fee: this.feeModel(order.disputes?.overdueFee),
+        fee,
+        feeExpanded: fee && this.data.fee && fee.version === this.data.fee.version
+          ? this.data.feeExpanded : !!(fee && (fee.days > 0 || fee.liabilityFen > 0)),
         canRecordPickup: context.shipment.availableActions.includes('confirm_pickup_handover'),
         ...model, claimStock, stockForm: null,
         quantityDialog: this.data.quantityDialog?.version === model.root.version && model.actions.set_quantity
@@ -319,11 +334,12 @@ module.exports = function fulfillmentPage(factory) {
            (view === 'shipment' && context.receipt.confirmedAt && order.orderStatus === 'fulfilling')),
         context,
         detail: order,
+        shortOrderNo: String(order.orderNo || order.id || this.data.id).slice(-4),
         pickupPhone: model.pickup && !factory
           ? (order.receiver?.phone || '').replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2')
           : '',
         dates,
-        shipmentTime: api.displayTime(context.shipment.sentAt),
+        shipmentTime: displaySecond(context.shipment.sentAt),
         pickupFreight: model.pickup && order.return && order.amounts ? {
           prepaid: api.money(order.return.prepaidFen), pool: api.money(order.amounts.freightFen),
         } : null,
@@ -339,6 +355,10 @@ module.exports = function fulfillmentPage(factory) {
       wx.setNavigationBarTitle({
         title: this.data.returnItems ? '归还道具核对' : this.data.issueOpen && this.data.canReport ? (view === 'receipt' ? '上报收货问题' : '上报使用中异常') : view === 'shipment' && model.pickup ? '工厂取回' : titles[view],
       });
+      if (this.openReportOnLoad) {
+        this.openReportOnLoad = false;
+        this.openIssue();
+      }
       clearInterval(this.countdownTimer);
       const clientStart = Date.now(),
         serverStart = Date.parse(context.serverTime);
@@ -395,16 +415,28 @@ module.exports = function fulfillmentPage(factory) {
       });
     },
     changeStage(e) {
-      if (this.data.busy || this.data.view === e.detail.value)
+      const view = e.currentTarget?.dataset?.view || e.detail.value;
+      const openItems = factory && view === 'returnItems';
+      const selected = this.data.returnItems ? 'returnItems' : this.data.view;
+      if ((!titles[view] && !openItems) || this.data.busy || selected === view)
         return;
       const url =
         '/pages/' +
         (factory ? 'factory' : 'orders') +
         '/fulfillment?id=' +
         this.data.id +
-        '&view=' +
-        e.detail.value;
+        '&view=' + view;
       wx.redirectTo({ url });
+    },
+    backToReturnCheck() {
+      const previous = getCurrentPages().slice(-2)[0];
+      if (previous && previous !== this && previous.data.id === this.data.id &&
+          previous.data.view === 'returnCheck' && !previous.data.returnItems) {
+        wx.navigateBack();
+      } else {
+        wx.redirectTo({ url: '/pages/' + (factory ? 'factory' : 'orders') +
+          '/fulfillment?id=' + this.data.id + '&view=returnCheck' });
+      }
     },
     edit(e) {
       this.dirty = true;
@@ -461,8 +493,8 @@ module.exports = function fulfillmentPage(factory) {
       const data = await api.get(queryPage(this.rootPath + path, page));
       const rows = data.items.map((v) => ({
         id: v.id,
-        label: v.summary || v.snCode,
-        time: api.displayTime(v.time || v.scannedAt),
+        label: v.snCode ? 'SN …' + v.snCode.slice(-4) : v.summary,
+        time: displaySecond(v.time || v.scannedAt),
       }));
       if (current())
         this.setData({
@@ -516,6 +548,14 @@ module.exports = function fulfillmentPage(factory) {
     },
     editCheckedQuantity(e) {
       this.setData({ 'quantityDialog.value': e.detail.value });
+    },
+    stepCheckedQuantity(e) {
+      const dialog = this.data.quantityDialog;
+      if (!dialog || this.data.busy || this.data.pending) return;
+      const step = Number(e.currentTarget.dataset.step);
+      if (step !== -1 && step !== 1) return;
+      const current = Number(dialog.value) || 0;
+      this.setData({ 'quantityDialog.value': String(Math.min(dialog.max, Math.max(0, current + step))) });
     },
     keepDialog() {},
     closeQuantity() {
@@ -737,7 +777,7 @@ module.exports = function fulfillmentPage(factory) {
         path = '/receipt/confirm';
         success = '已确认收货';
       } else if (view === 'shipment') {
-        const at=handoverTime(form.date,form.time,form.seconds);
+        const at=handoverTime(form.date, form.time, this.data.root.sentAt || this.data.root.expectedArrivalAt);
         if ((!at && (name !== 'save' || form.date)) || !!form.date !== !!form.time) {
           hint('请填写完整的日期和北京时间');
           return;

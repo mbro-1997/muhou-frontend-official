@@ -194,7 +194,7 @@ test("运价表按城市、车型和真实里程档显示；缺档留空，零�
   await p.readPrices(() => true);
   const [first, second] = p.data.priceSheet;
   assert.equal(first.ranges.length, 2); assert.equal(second.ranges.length, 1);
-  assert.equal(first.rows[0].prices[0].price, "¥0.00–12.00");
+  assert.equal(first.rows[0].prices[0].price, "¥0–12");
   assert.equal(first.rows[0].prices[1].price, undefined);
   assert.equal(first.rows[1].prices[1].extra, "不支持超程");
 });

@@ -188,7 +188,7 @@ function display(row) {
   return {
     ...row,
     updatedTime: displayTime(row.updatedAt),
-    label: labels[row.state] || row.state,
+    label: labels[row.state] || '状态待确认',
     amount: row.totalFen === undefined ? "" : money(row.totalFen),
   };
 }

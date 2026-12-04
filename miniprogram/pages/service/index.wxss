@@ -1,6 +1,16 @@
 @import "../../styles/trading.wxss";
-.service-list .row{margin:0}.service-list .heading{font-size:16px}
-.service-list .service-item{display:block;box-sizing:border-box;width:100%;min-width:0;margin:0;padding:14px 0;border:0;border-bottom:1px solid #eee;border-radius:0;background:#fff;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
-.service-list .service-item:last-child{border-bottom:0}.service-list .service-item .item-title{font-size:14px;font-weight:900}
-.trade .service-direct{width:100%;background:#fff;text-align:left;padding:12px 0;border-top:1px solid #eee;border-radius:0;font-size:13px}
 @import "../../styles/surfaces.wxss";
+.service-page .service-hero { padding:16px; border-radius:18px; background:linear-gradient(135deg,var(--mj-ink),var(--mj-hero-end)); color:var(--mj-paper); }
+.service-hero text { font-size:12px; line-height:1.5; color:var(--mj-paper-glass); }
+.service-list .row { margin:0 0 10px; }.service-page .section { border-radius:16px; }
+.service-list .service-item { display:flex; align-items:center; justify-content:space-between; gap:10px; box-sizing:border-box; width:100%; margin:8px 0 0; padding:11px 12px; border:1.5px solid var(--mj-line-light); border-radius:13px; background:var(--mj-soft); text-align:left; white-space:normal; }
+.service-list .service-item.active { border-color:var(--mj-ink); background:var(--mj-brand-soft); }
+.service-item .type-label { display:inline-block; padding:2px 7px; border-radius:6px; background:var(--mj-success-bg); color:var(--mj-success-ink); font-size:11px; }
+.service-item .item-title { font-size:14px; line-height:1.5; font-weight:700; }
+.service-item .service-check { flex:none; width:20px; height:20px; border-radius:50%; border:1px solid var(--mj-line); text-align:center; line-height:20px; }
+.service-item.active .service-check { background:var(--mj-ink); color:var(--mj-brand); }
+.service-list .service-more,.service-page .service-direct { width:100%; background:var(--mj-paper); color:var(--mj-success-ink); }
+.service-page .footer .primary { width:100%; border-radius:var(--mj-pill-radius); }
+
+.service-heading { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.chat-mark { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:10px; background:var(--mj-brand) ; }

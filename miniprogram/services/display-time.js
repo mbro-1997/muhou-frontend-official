@@ -8,16 +8,19 @@ function displayTime(value) {
   return `${beijing.getUTCFullYear()}年${pad(beijing.getUTCMonth()+1)}月${pad(beijing.getUTCDate())}日 ${pad(beijing.getUTCHours())}:${pad(beijing.getUTCMinutes())}:${pad(beijing.getUTCSeconds())}.${pad(beijing.getUTCMilliseconds(),3)}（北京时间）`;
 }
 // 列表与普通提交记录按分钟显示；保留原始时间用于业务校验。
-function displayMinute(value) {
+function compactTime(value, length) {
   if (!value) return "";
   const time = Date.parse(value);
   if (!Number.isFinite(time)) return "时间暂不可用";
-  return new Date(time + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ");
+  return new Date(time + 8 * 3600000).toISOString().slice(0, length).replace("T", " ");
 }
+function displayMinute(value) { return compactTime(value, 16); }
+function displaySecond(value) { return compactTime(value, 19); }
+function displayDay(value) { return compactTime(value, 10); }
 function minuteFields(record, names) {
   if (!record) return record;
   const result = { ...record };
   for (const name of names) result[name + "Text"] = displayMinute(record[name]);
   return result;
 }
-module.exports = {displayTime, displayMinute, minuteFields};
+module.exports = {displayTime, displayMinute, displaySecond, displayDay, minuteFields};

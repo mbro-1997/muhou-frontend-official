@@ -1,6 +1,7 @@
+const colors = require("../styles/native-colors");
 // 输出像素独立于手机屏宽，长 SKU 和 SN 完整换行，便于打印后核对。
 const WIDTH = 1200;
-const INK = "#111827";
+const INK = colors.ink;
 function lines(ctx, text, width) {
   const result = [];
   for (const paragraph of String(text).split(/\r?\n/)) {
@@ -51,7 +52,7 @@ function draw(canvas, code, data) {
   });
   canvas.width = WIDTH;
   canvas.height = Math.max(468, y + 40);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = colors.paper;
   ctx.fillRect(0, 0, WIDTH, canvas.height);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
@@ -69,7 +70,7 @@ function draw(canvas, code, data) {
   ctx.arc(291, cy + 323, 27, -Math.PI / 2, Math.PI / 2);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#ffe035";
+  ctx.fillStyle = colors.brand;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "bold 32px sans-serif";

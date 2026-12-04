@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { formatYuan } from "../../utils/format";
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
+import DeskDialog from "../../components/DeskDialog.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import DeskPanel from "../../components/DeskPanel.vue";
-import "./trading.css";
 import { onMounted, ref } from "vue";
 import { api, ApiError, refreshCsrf } from "../../api/http";
 import { query, time, tradeError } from "../../api/trading";
@@ -98,10 +101,10 @@ const state: Record<string, string> = {
   not_required: "无需分佣",
   blocked: "等待分佣",
 };
-const money = (fen: string | number) => {
-  const n = String(fen).padStart(3, "0");
-  return n.slice(0, -2) + "." + n.slice(-2);
-};
+function money(fen: string | number | undefined) {
+  const amount = formatYuan(fen);
+  return amount === "—" ? amount : "¥" + amount;
+}
 const status = ref(""),
   factory = ref(""),
   from = ref(""),
@@ -268,9 +271,11 @@ function resetFilters() {
 }
 </script>
 <template>
-  <main class="trade-admin">
+  <main class="trade-admin settlement-workspace">
     <header>
-      <h1>{{ currentItem ? "单笔结算明细" : detail ? "工厂结算批次详情" : "工厂结算批次" }}</h1>
+      <div><h1>{{ currentItem ? "单笔结算明细" : detail ? "工厂结算批次详情" : "工厂结算批次" }}</h1>
+        <p v-if="!detail">处理中包括待确认和渠道处理。全部必要渠道确认成功后，批次显示为已结算。</p>
+      </div>
       <el-button v-if="currentItem" @click="currentItem = null">返回批次详情</el-button>
     </header>
     <p v-if="message" role="status">{{ message }}</p>
@@ -288,7 +293,7 @@ function resetFilters() {
               <el-option value="settled" label="已结算" />
             </el-select>
           </el-form-item>
-          <el-form-item label="工厂 ID"><el-input v-model="factory" clearable /></el-form-item>
+          <el-form-item label="工厂 ID"><el-input v-model="factory" placeholder="请输入工厂编号" clearable /></el-form-item>
           <el-form-item label="生成日期">
             <el-date-picker v-model="from" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
           </el-form-item>
@@ -297,19 +302,21 @@ function resetFilters() {
           </el-form-item>
         </DeskFilters>
         <div class="panel scroll">
-          <DeskTable
+          <DeskTable :action-width="104"
             :data="rows"
             :empty-text="busy ? '正在读取…' : message ? '读取失败' : '当前条件无结算批次'">
-            <el-table-column label="批次号" min-width="94" prop="batchNo" />
+            <el-table-column label="批次号" min-width="150">
+              <template #default="{ row }"><DeskCode :value="row.batchNo" /></template>
+            </el-table-column>
             <el-table-column label="工厂" min-width="94" prop="factoryName" />
             <el-table-column label="订单数" min-width="94" prop="orderCount" />
-            <el-table-column label="租金基数" min-width="94">
+            <el-table-column align="right" label="租金基数" min-width="94">
               <template #default="{ row: r }">{{ money(r.rentBaseFen) }}</template>
             </el-table-column>
-            <el-table-column label="平台佣金" min-width="94">
+            <el-table-column align="right" label="平台佣金" min-width="94">
               <template #default="{ row: r }">{{ money(r.commissionFen) }}</template>
             </el-table-column>
-            <el-table-column label="押金赔付" min-width="94">
+            <el-table-column align="right" label="押金赔付" min-width="94">
               <template #default="{ row: r }">{{ money(r.depositCompensationFen) }}</template>
             </el-table-column>
             <el-table-column label="线上运费" min-width="94">
@@ -319,20 +326,18 @@ function resetFilters() {
               <template #default="{ row: r }">{{ money(r.factorySettleFen) }}</template>
             </el-table-column>
             <el-table-column label="状态" min-width="94">
-              <template #default="{ row: r }">{{ state[r.status] }}</template>
+              <template #default="{ row: r }"><StatusTag :code="r.status" :label="state[r.status]" /></template>
             </el-table-column>
-            <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-              <template #default="{ row: r }">
-                <el-button
-                  @click="run((current) => read(r.id, current))"
-                  :disabled="busy"
-                  size="small"
-                  link
-                  class="desk-row-link">
-                  查看
-                </el-button>
-              </template>
-            </el-table-column>
+            <template #actions="{ row: r }">
+              <el-button
+                @click="run((current) => read(r.id, current))"
+                :disabled="busy"
+                size="small"
+                link
+                class="desk-row-link">
+                查看
+              </el-button>
+            </template>
           </DeskTable>
         </div>
         <DeskPager :page="page" :total="total" :busy="busy" @turn="list(page + $event)" />
@@ -341,8 +346,8 @@ function resetFilters() {
     <template v-else-if="currentItem">
       <DeskPanel :title="currentItem.orderNo" :meta="detail.summary.batchNo">
         <dl class="desk-facts">
-          <div><dt>结算明细 ID</dt><dd>{{ currentItem.id }}</dd></div>
-          <div><dt>订单 ID</dt><dd>{{ currentItem.orderId }}</dd></div>
+          <div><dt>结算明细 ID</dt><dd><DeskCode :value="currentItem.id" /></dd></div>
+          <div><dt>订单 ID</dt><dd><DeskCode :value="currentItem.orderId" /></dd></div>
           <div><dt>所属工厂</dt><dd>{{ detail.summary.factoryName }}</dd></div>
           <div><dt>佣金比例</dt><dd>{{ currentItem.commissionRateBps / 100 }}%</dd></div>
         </dl>
@@ -350,7 +355,7 @@ function resetFilters() {
       <DeskPanel title="结算金额拆分">
         <dl class="desk-facts">
           <template v-for="[key, label] in breakdown" :key="key">
-            <div v-if="currentItem[key] != null"><dt>{{ label }}</dt><dd>¥{{ money(currentItem[key]!) }}</dd></div>
+            <div v-if="currentItem[key] != null"><dt>{{ label }}</dt><dd>{{ money(currentItem[key]!) }}</dd></div>
           </template>
         </dl>
       </DeskPanel>
@@ -358,27 +363,27 @@ function resetFilters() {
     <template v-else>
       <el-button @click="close" :disabled="busy">返回批次列表</el-button>
       <section class="panel">
-        <h2>{{ detail.summary.factoryName }} · {{ state[detail.summary.status] }}</h2>
+        <h2>{{ detail.summary.factoryName }} · <StatusTag :code="detail.summary.status" :label="state[detail.summary.status]" /></h2>
         <p>
-          批次 {{ detail.summary.batchNo }} · {{ time(detail.summary.generatedAt) }} 生成 ·
+          批次 <DeskCode :value="detail.summary.batchNo" /> · {{ time(detail.summary.generatedAt) }} 生成 ·
           {{ detail.summary.orderCount }} 张订单
         </p>
         <div class="numbers">
           <div>
             租金基数
-            <strong>¥{{ money(detail.summary.rentBaseFen) }}</strong>
+            <strong>{{ money(detail.summary.rentBaseFen) }}</strong>
           </div>
           <div>
             平台佣金
-            <strong>¥{{ money(detail.summary.commissionFen) }}</strong>
+            <strong>{{ money(detail.summary.commissionFen) }}</strong>
           </div>
           <div>
             工厂应结
-            <strong>¥{{ money(detail.summary.factorySettleFen) }}</strong>
+            <strong>{{ money(detail.summary.factorySettleFen) }}</strong>
           </div>
           <div>
             实际解冻
-            <strong>¥{{ money(detail.summary.actualUnlockFen) }}</strong>
+            <strong>{{ money(detail.summary.actualUnlockFen) }}</strong>
           </div>
         </div>
         <p>
@@ -392,13 +397,13 @@ function resetFilters() {
       </section>
       <section v-if="items" class="panel scroll">
         <h2>结算明细</h2>
-        <DeskTable :data="items.items" empty-text="暂无记录">
+        <DeskTable :action-width="100" :data="items.items" empty-text="暂无记录">
           <el-table-column label="订单" min-width="94">
             <template #default="{ row: i }">
-              {{ i.goodsPaidFen !== undefined ? "定制" : "租赁" }} · {{ i.orderNo }}
+              {{ i.goodsPaidFen !== undefined ? "定制" : "租赁" }} · <DeskCode :value="i.orderNo" />
             </template>
           </el-table-column>
-          <el-table-column label="实付商品或租金 / 已退" min-width="138">
+          <el-table-column align="right" label="实付商品或租金 / 已退" min-width="138">
             <template #default="{ row: i }">
               {{ money(i.goodsPaidFen ?? i.initialRentFen) }} /
               {{ money(i.goodsRefundedFen ?? i.rentRefundedFen) }}
@@ -407,7 +412,7 @@ function resetFilters() {
           <el-table-column label="优惠" min-width="94">
             <template #default="{ row: i }">{{ money(i.couponDiscountFen) }}</template>
           </el-table-column>
-          <el-table-column label="基数 / 佣金" min-width="94">
+          <el-table-column align="right" label="基数 / 佣金" min-width="94">
             <template #default="{ row: i }">
               {{ money(i.goodsBaseFen ?? i.rentBaseFen) }} / {{ money(i.commissionFen) }}
               <small v-if="i.overdueRentFen">
@@ -415,7 +420,7 @@ function resetFilters() {
               </small>
             </template>
           </el-table-column>
-          <el-table-column label="押金赔付" min-width="94">
+          <el-table-column align="right" label="押金赔付" min-width="94">
             <template #default="{ row: i }">
               {{ money(i.depositCompensationFen) }}
               <small v-if="i.excessCompensationFen">
@@ -432,11 +437,9 @@ function resetFilters() {
           <el-table-column label="工厂应结" min-width="94">
             <template #default="{ row: i }">{{ money(i.factorySettleFen) }}</template>
           </el-table-column>
-          <el-table-column label="操作" fixed="right" width="100" :show-overflow-tooltip="false">
-            <template #default="{ row }">
-              <el-button link size="small" class="desk-row-link" @click="currentItem = row">查看明细</el-button>
-            </template>
-          </el-table-column>
+          <template #actions="{ row }">
+            <el-button link size="small" class="desk-row-link" @click="currentItem = row">查看明细</el-button>
+          </template>
         </DeskTable>
         <DeskPager
           :page="items.page"
@@ -448,22 +451,24 @@ function resetFilters() {
       <section v-if="executions" class="panel scroll">
         <h2>分佣与解冻记录</h2>
         <DeskTable :data="executions.items" empty-text="暂无记录">
-          <el-table-column label="来源子单" min-width="138" prop="sourceSuborderId" />
-          <el-table-column label="佣金 · 预计 / 实际" min-width="94">
+          <el-table-column label="来源子单" min-width="138">
+            <template #default="{ row }"><DeskCode :value="row.sourceSuborderId" /></template>
+          </el-table-column>
+          <el-table-column align="right" label="佣金 · 预计 / 实际" min-width="94">
             <template #default="{ row: e }">
-              {{ state[e.commissionStatus] }} · {{ money(e.expectedCommissionFen) }} /
+              <StatusTag :code="e.commissionStatus" :label="state[e.commissionStatus]" /> · {{ money(e.expectedCommissionFen) }} /
               {{ money(e.actualCommissionFen) }}
             </template>
           </el-table-column>
           <el-table-column label="解冻 · 预计 / 实际" min-width="94">
             <template #default="{ row: e }">
-              {{ state[e.unfreezeStatus] }} · {{ money(e.expectedUnlockFen) }} /
+              <StatusTag :code="e.unfreezeStatus" :label="state[e.unfreezeStatus]" /> · {{ money(e.expectedUnlockFen) }} /
               {{ money(e.actualUnlockFen) }}
             </template>
           </el-table-column>
           <el-table-column label="渠道流水" min-width="94">
             <template #default="{ row: e }">
-              {{ e.channelSharingNo || "—" }} / {{ e.channelFinishNo || "—" }}
+              <DeskCode :value="e.channelSharingNo || '—'" /> / <DeskCode :value="e.channelFinishNo || '—'" />
             </template>
           </el-table-column>
           <el-table-column label="异常及查询时间" min-width="138">
@@ -483,17 +488,14 @@ function resetFilters() {
       <el-button v-if="detail.snapshotToken" @click="modal = true" :disabled="busy">
         {{ pending ? "按原请求重试已阅" : "记录已阅" }}
       </el-button>
-      <el-dialog
-        v-model="modal"
+      <DeskDialog mode="confirm"
+        v-model="modal" @close="!pending && (remark = '')"
         title="确认已核对本批次"
-        class="desk-dialog"
         width="min(540px, 94vw)"
-        align-center
-        append-to-body
         :show-close="!busy"
         :close-on-click-modal="!busy"
         :close-on-press-escape="!busy">
-        <p>{{ detail.summary.batchNo }} · 实际解冻 ¥{{ money(detail.summary.actualUnlockFen) }}</p>
+        <p><DeskCode :value="detail.summary.batchNo" /> · 实际解冻 {{ money(detail.summary.actualUnlockFen) }}</p>
         <label>
           核对备注（选填）
           <el-input v-model="remark" maxlength="500" :disabled="busy || !!pending" type="textarea" />
@@ -502,31 +504,7 @@ function resetFilters() {
           <el-button @click="modal = false" :disabled="busy">取消</el-button>
           <el-button type="primary" @click="ack" :disabled="busy">确认已阅</el-button>
         </template>
-      </el-dialog>
+      </DeskDialog>
     </template>
   </main>
 </template>
-<style scoped>
-.scroll {
-  overflow-x: auto;
-}
-td,
-th {
-  padding: 0.65rem;
-  text-align: left;
-}
-.numbers {
-  display: flex;
-  gap: 2rem;
-  flex-wrap: wrap;
-}
-.numbers strong {
-  display: block;
-  font-size: 1.45rem;
-}
-
-textarea {
-  display: block;
-  width: 100%;
-}
-</style>

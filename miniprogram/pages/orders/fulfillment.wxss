@@ -1,2 +1,2 @@
-@import "../../templates/fulfillment.wxss";
 @import "../../styles/surfaces.wxss";
+@import "../../templates/fulfillment.wxss";

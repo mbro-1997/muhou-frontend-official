@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import DeskCode from "../../components/DeskCode.vue";
+import StatusTag from "../../components/StatusTag.vue";
+import { shortCode, formatDateTime, formatYuan } from "../../utils/format";
 import { computed } from "vue";
 import type {
   OwnedSku,
@@ -9,7 +12,7 @@ import type {
   StockSnapshot,
   ImageLocator,
 } from "../../api/prop-types";
-import { names, time, money } from "../../api/props";
+import { names } from "../../api/props";
 import DeskPager from "../../components/DeskPager.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import AssetImages from "./AssetImages.vue";
@@ -60,7 +63,7 @@ const facts = computed(() => {
     s = p.stock;
   return isA.value
     ? [
-        ["SKU 编码", a.skuCode],
+        ["SKU 编码", shortCode(a.skuCode)],
         ["道具名称", f.propName],
         ["资产类型", "A 类资产型"],
         ["类别编码", f.typeLabel || f.typeCode],
@@ -78,12 +81,12 @@ const facts = computed(() => {
             : f.packagingFactorBps / 10000,
         ],
         ["运输建议", f.transportSuggestion],
-        ["日租金，单位分", "¥" + money(f.dailyRentPriceFen) + " / 件 / 天"],
-        ["押金，单位分", "¥" + money(f.depositAmountFen) + " / 件"],
+        ["日租金", "¥" + formatYuan(f.dailyRentPriceFen) + " / 件 / 天"],
+        ["押金", "¥" + formatYuan(f.depositAmountFen) + " / 件"],
         ["备注", f.remark || "无"],
       ]
     : [
-        ["SKU ID", a.id + " · " + f.propName],
+        ["SKU ID", shortCode(a.id) + " · " + f.propName],
         ["总数量", quantity(s?.totalQuantity)],
         ["可租库存基数", quantity(s?.rentableBaseQuantity)],
         ["当前可用数量", quantity(s?.availableQuantity)],
@@ -91,17 +94,17 @@ const facts = computed(() => {
         ["租赁中数量", quantity(s?.rentingQuantity)],
         ["丢失数量", quantity(s?.lostQuantity)],
         ["报废数量", quantity(s?.scrappedQuantity)],
-        ["最近盘点时间", time(s?.lastCountedAt ?? null) || "—"],
-        ["最近盘点人", s?.lastCountedBy || "—"],
-        ["更新时间", time(s?.updatedAt ?? null) || "—"],
+        ["最近盘点时间", formatDateTime(s?.lastCountedAt)],
+        ["最近盘点人", shortCode(s?.lastCountedBy)],
+        ["更新时间", formatDateTime(s?.updatedAt)],
       ];
 });
 const statusFields = computed(() => [
   ["SKU 状态", names[p.asset.skuStatus]],
   ["资料填充状态", p.asset.fillStatus === "filled" ? "资料完整" : "待补充"],
-  ["所属工厂 ID", p.asset.factoryId + " · " + p.asset.factoryName],
-  ["创建时间", time(p.asset.createdAt)],
-  ["更新时间", time(p.asset.updatedAt)],
+  ["所属工厂 ID", shortCode(p.asset.factoryId) + " · " + p.asset.factoryName],
+  ["创建时间", formatDateTime(p.asset.createdAt)],
+  ["更新时间", formatDateTime(p.asset.updatedAt)],
 ]);
 const snStates = [
   "pending_label",
@@ -183,9 +186,8 @@ const movementRows = computed(() => (p.movements?.items ?? []).map(m => ({
   beforeText: snapshot(m.before),
   afterText: snapshot(m.after),
   role: { factory: "工厂", admin: "管理员", system: "系统" }[m.operatorRole],
-  created: time(m.createdAt),
+  created: formatDateTime(m.createdAt, "second"),
 })));
-const showValue = (_row: unknown, _col: unknown, value: unknown) => String(value ?? "—");
 function jump(i: number) {
   document
     .getElementById("asset-section-" + i)
@@ -199,7 +201,7 @@ function jump(i: number) {
       <span class="asset-readonly">只读</span>
     </div>
     <div class="asset-detail-body">
-      <strong class="asset-code">{{ asset.skuCode }}</strong>
+      <strong class="asset-code"><DeskCode :value="asset.skuCode" /></strong>
       <p class="asset-note">按业务对象读取；空值、未发生和不适用分别展示</p>
       <nav aria-label="资料分区" class="asset-jumps">
         <el-button size="small" v-for="(g, i) in groups" :key="g" @click="jump(i)">
@@ -240,7 +242,7 @@ function jump(i: number) {
                   v-model="snStatus"
                   clearable
                   placeholder="全部"
-                  popper-class="asset-select-menu"
+                  popper-class="desk-select-menu"
                   @change="emit('inventory', 'sn')">
                   <el-option v-for="s in snStates" :key="s" :value="s" :label="names[s]" />
                 </el-select>
@@ -257,24 +259,25 @@ function jump(i: number) {
                     v-if="canReadQr && (row.currentQrId || row.latestQrId)"
                     link
                     @click="emit('qr', row.currentQrId || row.latestQrId)">
-                    {{ row.snCode }}
+                    {{ shortCode(row.snCode) }}
                   </el-button>
-                  <template v-else>{{ row.snCode }}</template>
+                  <DeskCode v-if="canReadQr && (row.currentQrId || row.latestQrId) && shortCode(row.snCode) !== row.snCode" copy-only :value="row.snCode" />
+                  <DeskCode v-if="!(canReadQr && (row.currentQrId || row.latestQrId))" :value="row.snCode" />
                 </template>
               </el-table-column>
               <el-table-column label="实物状态" width="100">
-                <template #default="{ row }">{{ names[row.instanceStatus] }}</template>
+                <template #default="{ row }"><StatusTag :code="row.instanceStatus" /></template>
               </el-table-column>
               <el-table-column label="状态备注" min-width="130">
                 <template #default="{ row }">{{ row.statusRemark || '无' }}</template>
               </el-table-column>
               <el-table-column label="状态变更时间" min-width="160">
-                <template #default="{ row }">{{ time(row.statusChangedAt) || '—' }}</template>
+                <template #default="{ row }">{{ formatDateTime(row.statusChangedAt) || '—' }}</template>
               </el-table-column>
               <el-table-column label="备注" min-width="150">
                 <template #default="{ row }">
                   {{ row.remark || '无'
-                  }}{{ row.pendingAdjustmentId ? ' · 关联申请 ' + row.pendingAdjustmentId : '' }}
+                  }}<template v-if="row.pendingAdjustmentId"> · 关联申请 <DeskCode :value="row.pendingAdjustmentId" /></template>
                 </template>
               </el-table-column>
             </DeskTable>
@@ -297,7 +300,12 @@ function jump(i: number) {
               v-for="col in movementCols"
               :key="col.prop"
               v-bind="col"
-              :formatter="showValue" />
+              :align="['quantity','beforeQuantity','afterQuantity'].includes(col.prop) ? 'right' : 'left'">
+              <template #default="{ row }">
+                <DeskCode v-if="col.prop === 'id' || col.prop.endsWith('Id')" :value="row[col.prop]" />
+                <span v-else>{{ row[col.prop] ?? '—' }}</span>
+              </template>
+            </el-table-column>
           </DeskTable>
           <DeskPager
             v-if="movements"
@@ -316,12 +324,12 @@ function jump(i: number) {
                 v-model="movementSource"
                 clearable
                 placeholder="全部"
-                popper-class="asset-select-menu">
+                popper-class="desk-select-menu">
                 <el-option v-for="code in sources" :key="code" :value="code" :label="names[code]" />
               </el-select>
             </el-form-item>
             <el-form-item label="流水类型">
-              <el-select v-model="movementType" clearable placeholder="全部" popper-class="asset-select-menu">
+              <el-select v-model="movementType" clearable placeholder="全部" popper-class="desk-select-menu">
                 <el-option v-for="s in types" :key="s" :value="s" :label="names[s]" />
               </el-select>
             </el-form-item>

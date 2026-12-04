@@ -1,0 +1,7 @@
+<view class="empty-state">
+  <mj-icon name="box" size="{{24}}"/>
+  <view class="title">{{title}}</view>
+  <view wx:if="{{description}}" class="description">{{description}}</view>
+  <button wx:if="{{primaryLabel}}" class="primary-action" bindtap="primary">{{primaryLabel}}</button>
+  <button wx:if="{{secondaryLabel}}" class="secondary-action" bindtap="secondary">{{secondaryLabel}}</button>
+</view>

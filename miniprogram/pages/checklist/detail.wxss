@@ -1,9 +1,21 @@
 @import "../../styles/planning.wxss";
 
-@import "../../styles/planning-detail.wxss";
 @import "../../styles/surfaces.wxss";
 
 .planning-detail .item.checklist-item { overflow:hidden; padding:0; }
 .checklist-item-body { padding:10px; }
-.checklist-item-controls { padding:0 10px 10px; }
-.cutoff-note { margin:10px 0 4px; color:#ac3027; font-size:14px; line-height:1.5; font-weight:600; }
+.cutoff-note { margin:10px 0 4px; color:var(--mj-danger-ink); font-size:14px; line-height:1.5; font-weight:600; }
+
+.factory-mark { width: 18px; height: 18px; border-radius: 5px; background: var(--mj-ink); color: var(--mj-brand); font-size: 10px; font-weight: 900; display: grid; place-items: center; }
+.checklist-detail .factory-title { font-size: 14px; font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.checklist-detail .notice { margin-top: 10px; padding: 9px 11px; border-radius: 10px; background: var(--mj-success-bg); color: var(--mj-success-ink); font-size: 12px; font-weight: 600; }
+.checklist-detail .badge.current { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--mj-ink); color: var(--mj-brand); flex: none; }
+.checklist-item-controls { margin-top:10px; padding:9px 10px; border-top: 1px solid var(--mj-canvas); display: flex; align-items: center; gap: 10px; }
+
+.checklist-item-controls .item-tools,.checklist-item-controls .field { margin:0; }
+.checklist-item-controls .field { flex:1; min-width:0; }
+.checklist-detail .footer.buttons  { display:flex; flex-wrap:nowrap; }
+.checklist-detail .footer.buttons .pl-action { flex:1; min-width:0; border-radius:999px; }
+.checklist-detail .footer.buttons .pl-main { flex:1; }
+.checklist-detail .footer.buttons .pl-action:not(.pl-main):first-child { flex:0 1 88px; }
+.checklist-detail .footer.buttons .pl-action:nth-child(2):not(.pl-main) { flex:0 1 72px; }

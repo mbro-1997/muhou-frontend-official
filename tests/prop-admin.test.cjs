@@ -7,6 +7,13 @@ function setup() {
   const requests = [],
     commands = [];
   const mocks = {
+    "../../plugins/modal": {
+      useConfirmation: () => ({
+        question: { value: null },
+        confirm: () => new Promise(resolve => (confirm = resolve)),
+        finish() {},
+      }),
+    },
     "../../session/state": {
       me: {
         value: {
@@ -43,7 +50,7 @@ function setup() {
     "./PropFields.vue": {},
     "element-plus/es/components/dialog/style/css": {},
     "element-plus": {
-      ElMessageBox: { confirm: () => new Promise((r) => (confirm = r)) },
+
     },
   };
   const f = fixture({ props: { kind: "reviews" }, mocks });

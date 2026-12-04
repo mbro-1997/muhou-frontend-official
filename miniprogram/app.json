@@ -75,7 +75,7 @@
     "navigationBarTitleText": "幕间",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f3f5f1",
+    "backgroundColor": "#F7F8FA",
     "onReachBottomDistance": 300
   },
   "tabBar": {
@@ -108,6 +108,10 @@
     "dict-select": "/components/dict-select/index",
     "list-filters": "/components/list-filters/index",
     "mj-loading": "/components/mj-loading/index",
-    "mj-heading": "/components/mj-heading/index"
+    "mj-heading": "/components/mj-heading/index",
+    "mj-empty": "/components/mj-empty/index",
+    "mj-icon": "/components/mj-icon/index",
+    "mj-bottom-bar": "/components/mj-bottom-bar/index",
+    "mj-status-tag": "/components/mj-status-tag/index"
   }
 }

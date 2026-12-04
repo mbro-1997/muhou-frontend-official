@@ -10,7 +10,8 @@ require("../../session/page")({
     select: false,
   },
   onLoad(q) {
-    this.setData({ select: q.select === "1" });
+    this.setData({ select: q.select === "1", selectedId: q.selectedId || "" });
+    if (this.data.select) wx.setNavigationBarTitle({ title: "选择收货地址" });
   },
   onShow() {
     if (!this.data.page || this.seenRevision !== api.revision.addresses) return this.load();

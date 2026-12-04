@@ -4,8 +4,18 @@ const api = require("./verification"),
   account = require("./account"),
   session = require("../session/storage"),
   orderedMaterials = require("./verification-material-slots");
-const { displayTime } = require("./display-time");
-const applicationView = (application) => application ? {...application, submittedDisplay: displayTime(application.submittedAt), reviewedDisplay: displayTime(application.reviewedAt), expireDisplay: displayTime(application.expireAt)} : null;
+const { displayMinute, displayDay } = require("./display-time");
+function applicationView(application) {
+  if (!application) return null;
+  const number = application.applicationNo || "";
+  return {
+    ...application,
+    shortNo: number.length > 12 ? number.slice(0, 4) + "…" + number.slice(-4) : number,
+    submittedDisplay: displayMinute(application.submittedAt),
+    reviewedDisplay: displayMinute(application.reviewedAt),
+    expireDisplay: displayDay(application.expireAt),
+  };
+}
 const statusLabels = {
   pending: "等待管理员审核",
   verified: "实名认证已通过",
@@ -97,6 +107,10 @@ module.exports = (domain, statusPage) => ({
     } finally {
       if (session.isCurrent(owner)) this.setData({ loading: false });
     }
+  },
+  copyNumber(e) {
+    const value = e.currentTarget.dataset.value;
+    if (value) wx.setClipboardData({ data: value });
   },
   input(e) {
     if (this.data.busy || (this.data.unknown && !this.data.refilling)) return;

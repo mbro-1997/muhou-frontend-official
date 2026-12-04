@@ -50,7 +50,7 @@ const definitions = {
   ...Object.fromEntries(["custom/detail","factory/custom-detail"].map(p => ["/pages/"+p,{params:{id, kind:oneOf("requirements","orders")}, required:["id","kind"]}])) ,
   "/pages/checkout/index": {params:{id},required:["id"]},
   "/pages/payment/index": {params:{id},required:["id"]},
-  "/pages/orders/index": {params:{view:oneOf("all","pending_accept","accepted","cancelled","refund_exception","pending_outbound","pending_receipt","renting","overdue","return_in_transit","return_checking","return_closed","completed","factory_pending","exceptions")}},
+  "/pages/orders/index": {params:{view:oneOf("all","pending_payment","pending_acceptance","pending_receipt","renting","returning","pending_review","completed","closed")}},
   "/pages/orders/issues": {params:{id,issueId:id},required:["id"]},
   "/pages/orders/detail": {params:{id},required:["id"]},
   "/pages/factory/orders": {params:{view:oneOf("all","pending_accept","accepted","cancelled","refund_exception","pending_outbound","pending_receipt","renting","overdue","return_in_transit","return_checking","return_closed","completed","factory_pending","exceptions")}},
@@ -61,7 +61,7 @@ const definitions = {
   "/pages/coupons/records": {params:{}},
   ...Object.fromEntries(["orders", "factory"].map(role => [
     "/pages/" + role + "/fulfillment",
-    {params: {id, view: oneOf("outbound", "receipt", "shipment", "returnCheck", "returnItems", "complete", "history")}, required: ["id"]},
+    {params: {id, view: oneOf("outbound", "receipt", "shipment", "returnCheck", "returnItems", "complete", "history"), ...(role === "orders" ? {report: oneOf("1")} : {})}, required: ["id"]},
   ])),
   ...Object.fromEntries(["orders","factory"].flatMap(role => [
     ["/pages/"+role+"/extensions",{params:{id,orderId:id}}],

@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
+import ImagePreview from "../../components/ImagePreview.vue";
+import DeskDialog from "../../components/DeskDialog.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
 import DeskQueueMetrics from "../../components/DeskQueueMetrics.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import DeskPanel from "../../components/DeskPanel.vue";
-import "../trading/trading.css";
 import { ref, onMounted } from "vue";
 import { api, ApiError, refreshCsrf } from "../../api/http";
 import { useSessionView } from "../../session/view";
@@ -263,9 +266,13 @@ function resetFilters() {
             </el-select>
           </el-form-item>
         </DeskFilters>
-        <DeskTable :data="rows" :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无匹配申报'">
-          <el-table-column label="申报编号" min-width="138" prop="id" />
-          <el-table-column label="租赁订单" min-width="94" prop="orderNo" />
+        <DeskTable :action-width="104" :data="rows" :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无匹配申报'">
+          <el-table-column label="申报编号" min-width="138">
+            <template #default="{ row }"><DeskCode :value="row.id" /></template>
+          </el-table-column>
+          <el-table-column label="租赁订单" min-width="94">
+            <template #default="{ row }"><DeskCode :value="row.orderNo" /></template>
+          </el-table-column>
           <el-table-column label="工厂" min-width="94" prop="factoryName" />
           <el-table-column label="去程" min-width="94">
             <template #default="{ row: r }">¥{{ money(r.outbound.totalAmountFen) }}</template>
@@ -277,15 +284,13 @@ function resetFilters() {
             <template #default="{ row: r }">¥{{ money(r.declaredTotalFen) }}</template>
           </el-table-column>
           <el-table-column label="状态" min-width="94">
-            <template #default="{ row: r }">{{ labels[r.status] }}</template>
+            <template #default="{ row: r }"><StatusTag :code="r.status" :label="labels[r.status]" /></template>
           </el-table-column>
-          <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-            <template #default="{ row: r }">
-              <el-button @click="open(r)" :disabled="busy" size="small" link class="desk-row-link">
-                查看申报
-              </el-button>
-            </template>
-          </el-table-column>
+          <template #actions="{ row: r }">
+            <el-button @click="open(r)" :disabled="busy" size="small" link class="desk-row-link">
+              查看申报
+            </el-button>
+          </template>
         </DeskTable>
 
         <DeskPager :page="page" :total="total" :busy="busy" @turn="list(page + $event)" />
@@ -293,9 +298,9 @@ function resetFilters() {
     </template>
     <template v-else>
       <el-button @click="list(page)" :disabled="busy">返回申报列表</el-button>
-      <h2>{{ row.orderNo }} · {{ row.factoryName }}</h2>
+      <h2><DeskCode :value="row.orderNo" /> · {{ row.factoryName }}</h2>
       <p>
-        第 {{ row.statementVersion }} 版 · {{ labels[row.status] }} ·
+        第 {{ row.statementVersion }} 版 · <StatusTag :code="row.status" :label="labels[row.status]" /> ·
         {{ time(row.submittedAt) }}
       </p>
       <section v-for="(leg, index) in [row.outbound, row.return]" :key="leg.transportLegId" class="panel">
@@ -308,7 +313,7 @@ function resetFilters() {
               ? "第三方承运"
               : "无平台申报"
           }}
-          {{ leg.carrierName }} {{ leg.carrierOrderNo }}
+          {{ leg.carrierName }} <DeskCode :value="leg.carrierOrderNo" />
         </p>
         <p>基础费用 ¥{{ money(leg.baseAmountFen) }} · 本段申报 ¥{{ money(leg.totalAmountFen) }}</p>
         <div v-for="(fee, i) in leg.extraFees" :key="i">
@@ -377,17 +382,14 @@ function resetFilters() {
         <el-button v-if="hasPending('review:' + row.id)" @click="original">查询原操作</el-button>
       </section>
     </template>
-    <el-dialog
+    <DeskDialog mode="view"
       v-if="picture"
       :model-value="true"
       title="费用凭证"
-      class="desk-dialog"
-      align-center
-      append-to-body
       width="min(680px, 94vw)"
       @close="picture = ''">
-      <img :src="picture" alt="费用凭证" class="desk-evidence-image" />
+      <ImagePreview :urls="[picture]" alt="费用凭证" />
       <template #footer><el-button @click="picture = ''">关闭照片</el-button></template>
-    </el-dialog>
+    </DeskDialog>
   </main>
 </template>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { formatYuan, shortCode } from "../../utils/format";
+import DeskFilters from "../../components/DeskFilters.vue";
+import DeskCode from "../../components/DeskCode.vue";
 import DeskTable from '../../components/DeskTable.vue';
 import { ref, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -75,6 +78,11 @@ watch(
   },
   { immediate: true },
 );
+function resetLookup() {
+  usage.value = "";
+  audit.value = null;
+  message.value = "";
+}
 async function lookup() {
   const owner = view.capture(),
     id = usage.value;
@@ -140,45 +148,52 @@ async function invalidate() {
 </script>
 <template>
   <section class="record-panel">
-    <h2>冻结优惠分摊核对</h2>
+    <header class="desk-panel-head"><h2>冻结优惠分摊核对</h2><small>退款和结算读取支付时冻结的分摊金额</small></header>
     <div v-if="couponId">
       <el-button
         v-for="id in usageIds"
         :key="id"
+        :title="id"
         @click="
           usage = id;
           lookup();
         ">
-        查看使用记录 {{ id }} 的分摊
+        查看使用记录 {{ shortCode(id) }} 的分摊
       </el-button>
       <p v-if="!usageIds.length">此券暂无使用记录</p>
     </div>
-    <form @submit.prevent="lookup">
-      <label>
-        优惠使用记录编号
-        <el-input v-model.trim="usage" required />
-      </label>
-      <el-button native-type="submit">查询分摊</el-button>
-    </form>
+    <DeskFilters submit-label="查询分摊" @search="lookup" @reset="resetLookup">
+      <el-form-item label="优惠使用记录编号">
+        <el-input v-model.trim="usage" placeholder="请输入优惠使用记录编号" required clearable />
+      </el-form-item>
+    </DeskFilters>
     <section v-if="audit">
       <el-button @click="audit = null">收起分摊</el-button>
       <p>
-        结算批次 {{ audit.checkoutBatchId }} · 支付单
+        结算批次 <DeskCode :value="audit.checkoutBatchId" /> · 支付单
         <RouterLink
           v-if="audit.paymentId && me?.permissions.includes('admin:trade:payment:read')"
           :to="{ path: '/trading/payments', query: { id: audit.paymentId } }">
-          {{ audit.paymentId }}
+          {{ shortCode(audit.paymentId) }}
         </RouterLink>
-        <span v-else>{{ audit.paymentId || '待生成' }}</span>
+        <span v-else><DeskCode :value="audit.paymentId || '待生成'" /></span>
       </p>
       <DeskTable :data="audit.allocations" empty-text="暂无记录">
-        <el-table-column label="工厂" min-width="94" prop="factoryId" />
-        <el-table-column label="SKU" min-width="138" prop="skuId" />
-        <el-table-column label="租赁订单" min-width="94">
-          <template #default="{ row: r }">{{ r.rentalOrderId || '待成单' }}</template>
+        <el-table-column label="工厂" min-width="94">
+          <template #default="{ row }"><DeskCode :value="row.factoryId" /></template>
         </el-table-column>
-        <el-table-column label="适用租金（分）" min-width="94" prop="eligibleRentAmountFen" />
-        <el-table-column label="分摊优惠（分）" min-width="94" prop="allocatedDiscountAmountFen" />
+        <el-table-column label="SKU" min-width="138">
+          <template #default="{ row }"><DeskCode :value="row.skuId" /></template>
+        </el-table-column>
+        <el-table-column label="租赁订单" min-width="94">
+          <template #default="{ row: r }"><DeskCode :value="r.rentalOrderId || '待成单'" /></template>
+        </el-table-column>
+        <el-table-column align="right" label="适用租金（元）" min-width="94">
+          <template #default="{ row }">{{ formatYuan(row.eligibleRentAmountFen) }}</template>
+        </el-table-column>
+        <el-table-column align="right" label="分摊优惠（元）" min-width="94">
+          <template #default="{ row }">{{ formatYuan(row.allocatedDiscountAmountFen) }}</template>
+        </el-table-column>
       </DeskTable>
     </section>
     <form

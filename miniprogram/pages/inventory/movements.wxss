@@ -1,1 +1,10 @@
 @import "../props/common.wxss";
+
+.movement-filters { background: var(--mj-paper); border-bottom: 1px solid var(--mj-line); padding: 8px 14px 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.delta { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.delta.plus { background: var(--mj-success-bg); color: var(--mj-success-ink); }
+.delta.minus { background: var(--mj-canvas); color: var(--mj-price); }
+.movement-name { font-size: 15px; font-weight: 800; }
+
+.movement-filters { padding:0; border:0; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.prop-page .movement-filters .filter-row { display:block; min-width:0; margin:0; }

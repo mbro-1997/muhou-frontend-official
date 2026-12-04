@@ -3,10 +3,14 @@ import { computed, ref, watch } from "vue";
 import { api, ApiError, refreshCsrf, requestErrorText } from "../../api/http";
 import { useSessionView } from "../../session/view";
 import { pageRegistry } from "../../router/registry";
+import DeskDialog from "../../components/DeskDialog.vue";
+import { ElRadioButton, ElRadioGroup } from "element-plus";
+import "element-plus/es/components/radio-group/style/css";
+import "element-plus/es/components/radio-button/style/css";
 import { ElTreeSelect } from "element-plus";
 import "element-plus/es/components/tree-select/style/css";
 import { invalidateIdentityCache, type Menu } from "../../session/state";
-const props = defineProps<{ id: string; nodes: Menu[] }>(),
+const props = defineProps<{ id: string; nodes: Menu[]; parent: Menu | null }>(),
   emit = defineEmits<{ saved: []; close: [] }>();
 const defaults = {
   parentId: "",
@@ -42,7 +46,11 @@ watch(
     token.value = "";
     pending.value = null;
     feedback.value = "";
-    if (!id) return;
+    if (!id) {
+      form.value.parentId = props.parent?.id ?? "";
+      if (props.parent?.menuType === "menu") form.value.menuType = "button";
+      return;
+    }
     try {
       const d = await api<Model & { snapshotToken: string }>("/api/admin/system/menus/" + id);
       if (view.current(owner) && turn === seq) {
@@ -111,9 +119,10 @@ async function save() {
 }
 </script>
 <template>
-  <section class="record-panel menu-editor">
-    <h2>{{ id ? "编辑菜单" : "新增菜单" }}</h2>
-    <el-form label-position="top" @submit.prevent="save">
+  <DeskDialog mode="edit" :model-value="true" :title="id ? '编辑菜单' : '新增菜单'" width="min(680px, 94vw)"
+    :show-close="!busy && !pending" :close-on-click-modal="false" :close-on-press-escape="!busy && !pending"
+    @close="!busy && !pending && emit('close')">
+    <el-form class="menu-editor" id="menu-editor-form" label-position="top" @submit.prevent="save">
       <div class="menu-fields">
         <el-form-item label="上级节点">
           <ElTreeSelect
@@ -134,11 +143,11 @@ async function save() {
             placeholder="父节点编号，留空为顶级" />
         </el-form-item>
         <el-form-item label="节点类型">
-          <el-select v-model="form.menuType" :disabled="locked" popper-class="desk-select-menu">
-            <el-option value="directory" label="目录" />
-            <el-option value="menu" label="页面" />
-            <el-option value="button" label="按钮权限" />
-          </el-select>
+          <ElRadioGroup v-model="form.menuType" :disabled="locked" aria-label="节点类型">
+            <ElRadioButton value="directory">目录</ElRadioButton>
+            <ElRadioButton value="menu">页面</ElRadioButton>
+            <ElRadioButton value="button">按钮权限</ElRadioButton>
+          </ElRadioGroup>
         </el-form-item>
         <el-form-item label="名称" required>
           <el-input v-model.trim="form.menuName" required :disabled="locked" />
@@ -178,33 +187,12 @@ async function save() {
         </el-form-item>
       </div>
       <el-alert v-if="feedback" :title="feedback" type="warning" :closable="false" />
-      <div class="desk-form-actions">
+    </el-form>
+    <template #footer>
         <el-button :disabled="!!pending || busy" @click="emit('close')">取消</el-button>
-        <el-button type="primary" :disabled="busy || (!!id && !token)" native-type="submit">
+        <el-button type="primary" :disabled="busy || (!!id && !token)" native-type="submit" form="menu-editor-form">
           {{ pending ? "按原请求重试" : "确认保存" }}
         </el-button>
-      </div>
-    </el-form>
-  </section>
+    </template>
+  </DeskDialog>
 </template>
-<style scoped>
-.menu-editor {
-  max-width: 880px;
-}
-.menu-editor h2 {
-  margin: 0 0 18px;
-}
-.menu-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 20px;
-}
-.wide-field {
-  grid-column: 1/-1;
-}
-@media (max-width: 750px) {
-  .menu-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-</style>

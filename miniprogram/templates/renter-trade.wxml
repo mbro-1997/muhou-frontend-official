@@ -1,0 +1,13 @@
+<template name="trade-help">
+  <view class="help-card">
+    <button class="help-chat" open-type="contact">
+      <view>{{title || '联系平台客服'}} ›</view>
+      <view class="muted">打开微信客服聊天</view>
+    </button>
+    <navigator wx:if="{{sourceUrl}}" class="help-record" url="{{sourceUrl}}">关联本次业务与咨询进度 ›</navigator>
+  </view>
+</template>
+
+<template name="trade-empty">
+  <mj-empty title="{{title}}" description="{{note}}"/>
+</template>

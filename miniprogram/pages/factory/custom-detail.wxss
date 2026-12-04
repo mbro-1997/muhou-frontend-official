@@ -1,2 +1,11 @@
-@import "../../styles/custom.wxss";
-@import "../../styles/surfaces.wxss";
+@import "../custom/detail.wxss";
+
+.factory-detail .detail-hero {
+  margin:-12px -12px 12px;
+  padding:18px 16px;
+  background:linear-gradient(155deg,var(--mj-warm-header),var(--mj-canvas) 68%,var(--mj-canvas));
+  border-radius:0 0 20px 20px;
+}
+.factory-detail .hero-sub { color:var(--mj-muted); }
+.factory-detail .detail-footer button { flex:1 1 42%; }
+.factory-detail .detail-footer  { max-height:38vh; overflow-y:auto; }

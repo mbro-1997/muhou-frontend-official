@@ -1,7 +1,12 @@
+const { displayDay, displaySecond } = require('../../services/display-time');
 const api = require('../../services/trading'),
   ui = require('../../services/trading-page');
 require('../../session/page')({
   data: { id: '', detail: null, busy: false, message: '' },
+  copyNumber() {
+    const number = this.data.detail && this.data.detail.refundNo;
+    if (number) wx.setClipboardData({ data: number });
+  },
   onLoad(q) {
     this.setData({ id: q.id });
   },
@@ -25,10 +30,10 @@ require('../../session/page')({
           ...detail,
           couponReturn: {
             ...detail.couponReturn,
-            validUntilText: api.displayTime(detail.couponReturn.validUntil),
+            validUntilText: displayDay(detail.couponReturn.validUntil),
           },
-          requestedAtText: api.displayTime(detail.requestedAt),
-          successAtText: api.displayTime(detail.successAt),
+          requestedAtText: displaySecond(detail.requestedAt),
+          successAtText: displaySecond(detail.successAt),
           label: api.labels[detail.status],
           rent: api.money(detail.goodsFen ?? detail.rentFen),
           deposit: api.money(detail.depositFen),

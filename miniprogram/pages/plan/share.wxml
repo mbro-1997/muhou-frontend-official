@@ -1,1 +1,48 @@
-<view class="planning"><block wx:if="{{detail}}"><view class="muted">朋友分享给你 · 仅浏览</view><view class="card"><view class="intro">{{detail.name}}</view><view class="muted">{{detail.description}}</view><view class="stats"><view><text>道具数量</text>{{detail.quantityTotal}} 件</view><view wx:if="{{!detail.hidePrice}}"><text>预估日租</text>¥{{detail.daily}}</view></view></view><view class="card"><view class="item" wx:for="{{items}}" wx:key="index"><view class="item-main"><view class="picture"><public-prop-image image="{{item.display.image}}" resource-type="share" resource-id="{{token}}" resource-version="{{detail.contentVersion+':'+detail.hidePrice}}" bindinaccessible="inaccessible"/></view><view class="item-body"><view class="title">{{item.display.name}}</view><view class="muted">{{item.display.typeLabel}} · {{item.stylesText}}</view><view class="muted">数量 {{item.quantity}} · {{item.remark}}</view></view><view class="item-rent" wx:if="{{!detail.hidePrice}}">¥{{item.rent}} / 天</view></view></view></view><view class="notice">{{detail.disclaimer}}</view></block><view wx:else class="empty"><view class="intro"><mj-loading wx:if="{{busy}}" label="正在读取分享"/><text wx:else>{{invalid?'分享链接已失效':'暂时无法读取分享'}}</text></view><view class="muted">{{message}}</view></view><view class="footer"><button class="primary" bindtap="home">浏览首页</button></view></view>
+<wxs module="fmt" src="../../templates/display.wxs"/>
+<view class="planning shared-plan">
+  <block wx:if="{{detail}}">
+    <view class="share-banner">
+      <text>朋友分享给你 · 仅浏览</text>
+      <view class="intro">{{detail.name}}</view>
+    </view>
+    <view class="mj-card card">
+      <view class="row"><view class="title">方案概览</view><mj-status-tag tone="success" label="仅浏览"/></view>
+      <view class="muted">{{detail.description}}</view>
+      <view class="stats">
+        <view>
+          <text>道具数量</text>
+          <text>{{detail.quantityTotal}} 件</text>
+        </view>
+        <view wx:if="{{!detail.hidePrice}}">
+          <text>预估日租</text>
+          <text>¥{{fmt.amount(detail.daily)}}</text>
+        </view>
+        <view><text>来源</text><text>分享</text></view>
+      </view>
+    </view>
+    <view class="mj-card card">
+      <view class="title">道具列表</view>
+      <view class="item" wx:for="{{items}}" wx:key="index">
+        <view class="item-main">
+          <view class="picture">
+            <public-prop-image image="{{item.display.image}}" resource-type="share" resource-id="{{token}}" resource-version="{{detail.contentVersion+':'+detail.hidePrice}}" bindinaccessible="inaccessible"/>
+          </view>
+          <view class="item-body">
+            <view class="title">{{item.display.name}}</view>
+            <view class="muted">{{item.display.typeLabel}} · {{item.stylesText}}</view>
+            <view class="muted">数量 {{item.quantity}} 件
+              <text wx:if="{{item.remark}}"> · {{item.remark}}</text>
+            </view>
+          </view>
+          <view class="item-rent" wx:if="{{!detail.hidePrice}}">¥{{fmt.amount(item.rent)}}/天</view>
+        </view>
+      </view>
+    </view>
+    <view class="notice">{{detail.disclaimer}}</view>
+  </block>
+  <view wx:elif="{{busy}}" class="empty"><mj-loading label="正在读取分享"/></view>
+  <mj-empty wx:else title="{{invalid?'分享链接已失效':'暂时无法读取分享'}}" description="{{message}}"/>
+  <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions footer">
+    <button class="primary" bindtap="home">浏览首页</button>
+  </view></mj-bottom-bar>
+</view>

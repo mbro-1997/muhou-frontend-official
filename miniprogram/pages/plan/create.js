@@ -1,4 +1,4 @@
-const { ValidationError } = require("../../services/form-error");
+const { ValidationError, hint } = require("../../services/form-error");
 const successToast = require("../../services/success-toast");
 const api = require("../../services/planning"),
   ui = require("../../services/planning-page");
@@ -6,13 +6,20 @@ require("../../session/page")({
   data: { name: "", description: "", busy: false, message: "", limit: false },
   async onLoad(q) {
     this.skuId = q.skuId || "";
+    if (this.skuId) {
+      this.getOpenerEventChannel?.()?.on?.("propPreview", (prop) => {
+        if (prop && prop.id === this.skuId) this.setData({ preview: prop });
+      });
+    }
     return this.loadLimit();
   },
   async loadLimit() {
     this.setData({ contextReady: false, message: "", pendingCreate: api.pending.has("create-scheme") });
     try {
       const context = await api.get("/api/me/planning-context");
-      this.setData({ contextReady: true, limit: context.editingSchemeCount >= 10 });
+      const limit = context.editingSchemeCount >= 10;
+      this.setData({ contextReady: true, limit });
+      if (limit) hint(api.reasons.SCHEME_LIMIT_REACHED);
     } catch (error) {
       this.setData({ message: error.message });
     }
@@ -24,7 +31,8 @@ require("../../session/page")({
     ui.dirty(this);
   },
   async save() {
-    if (!this.data.contextReady || this.data.limit || this.data.pendingCreate) return;
+    if (!this.data.contextReady || this.data.pendingCreate) return;
+    if (this.data.limit) return hint(api.reasons.SCHEME_LIMIT_REACHED);
     await ui.run(this, async () => {
       if (!this.data.name.trim()) throw new ValidationError("请填写方案名称");
       const receipt = await api.command("create-scheme", "/api/me/schemes", {

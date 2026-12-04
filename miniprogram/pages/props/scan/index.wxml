@@ -1,3 +1,35 @@
-<view class="prop-page"><view class="panel"><view class="heading">扫描道具标签</view><view wx:if="{{sku}}">{{sku.fields.propName}} · {{qr.targetType==='SN'?'A 类实物':'B 类数量道具'}}</view></view><view wx:if="{{busy && !sku && !message}}" class="mj-read-state"><mj-loading label="正在读取标签资料"/></view><view class="feedback error" wx:if="{{message}}">{{message}}</view><button wx:if="{{loginRequired}}" bindtap="login">登录后继续</button><button bindtap="scan">扫描道具码</button><block wx:if="{{qr}}"><view class="panel"><view>{{qr.propName}}</view><view class="muted">SKU：{{qr.skuCode}}</view><view wx:if="{{qr.snCode}}">SN：{{qr.snCode}} · {{instanceState}}</view><view wx:if="{{sku}}" class="muted">{{sku.factoryName}} · {{sku.fields.materialDesc}} · {{sku.fields.remark||'—'}}</view></view><view class="panel" wx:if="{{qr.status==='revoked'}}"><view class="heading">此标签已停用</view><view>请停止使用该码，返回库存页查看当前活动标签。</view></view><view class="panel" wx:if="{{qr.status==='bound' && qr.targetType==='SKU'}}"><view class="heading">已登记库存 {{stock.totalQuantity}}</view><view>当前可用 {{stock.availableQuantity}}。扫码只识别，不重复入账。</view><button class="primary-btn" bindtap="recognize" loading="{{busy && !returnRefresh}}" disabled="{{busy}}">确认识别</button></view><view class="panel" wx:elif="{{qr.canConfirmLabel}}"><view class="heading">确认实物标签</view><view>核对实物与此标签一致后确认，实物将从待贴标转为空闲。</view><button class="primary-btn" bindtap="confirm" loading="{{busy && !returnRefresh}}" disabled="{{busy}}">确认贴标</button></view><view wx:if="{{completed}}" class="muted">贴标已确认</view><button bindtap="load" loading="{{busy && !returnRefresh}}">刷新状态</button></block></view>
-
+<view class="prop-page">
+  <view wx:if="{{qr}}" class="panel warm-hero">
+    <view class="stock-head"><view class="heading">{{qr.propName}}</view><mj-status-tag wx:if="{{instanceState}}" tone="warning" label="{{instanceState}}"/></view>
+    <text class="muted">{{qr.targetType==='SN'?'A 类实物':'B 类数量道具'}} · 已识别道具标签</text>
+  </view>
+  <mj-loading wx:if="{{busy && !sku && !message}}" label="正在读取标签资料"/>
+  <view class="feedback error" wx:if="{{message}}">{{message}}</view>
+  <button wx:if="{{loginRequired}}" bindtap="login">登录后继续</button>
+  <block wx:if="{{qr}}">
+    <view wx:if="{{qr.status==='revoked'}}" class="tip">此标签已停用，请返回库存页查看当前活动标签。</view>
+    <view wx:elif="{{qr.canConfirmLabel}}" class="tip">请核对实物与标签。确认录入后，实物将从待贴标转为空闲可租。</view>
+    <view wx:elif="{{qr.targetType==='SN'}}" class="tip">{{completed?'贴标已确认，可在此核对当前状态。':'已贴标实物可在此核对当前状态。'}}</view>
+    <view class="panel">
+      <view class="heading">识别结果</view>
+      <view class="kv"><text>道具名称</text><text>{{qr.propName}}</text></view>
+      <view class="kv"><text>资产类型</text><text>{{qr.targetType==='SN'?'A 类 · 一物一码':'B 类 · 数量管理'}}</text></view>
+      <view class="kv"><text>SKU 编号</text><prop-code value="{{qr.skuCode}}"/></view>
+      <view wx:if="{{qr.snCode}}" class="kv"><text>SN 编号</text><prop-code value="{{qr.snCode}}"/></view>
+      <view wx:if="{{sku.factoryName}}" class="kv"><text>工厂</text><text>{{sku.factoryName}}</text></view>
+      <view wx:if="{{sku.fields.materialDesc || sku.fields.remark}}" class="kv"><text>材质与备注</text><text>{{sku.fields.materialDesc}}<text wx:if="{{sku.fields.remark}}"> · {{sku.fields.remark}}</text></text></view>
+    </view>
+    <view wx:if="{{qr.status==='bound' && qr.targetType==='SKU'}}" class="panel">
+      <view class="heading">已登记库存 {{stock.totalQuantity}}</view>
+      <view>当前可用 {{stock.availableQuantity}}。扫码仅用于识别。</view>
+    </view>
+  </block>
+  <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions footer-actions {{!qr?'single':''}}">
+    <button wx:if="{{qr}}" class="secondary-btn" bindtap="load" disabled="{{busy}}">刷新状态</button>
+    <button class="primary-btn" wx:if="{{qr.canConfirmLabel}}" bindtap="confirm" disabled="{{busy}}">确认录入</button>
+    <button class="primary-btn" wx:elif="{{qr.status==='bound' && qr.targetType==='SKU'}}" bindtap="recognize" disabled="{{busy}}">确认识别</button>
+    <button class="primary-btn" wx:else bindtap="scan" disabled="{{busy}}">扫描道具码</button>
+  </view></mj-bottom-bar>
+  <button wx:if="{{qr.canConfirmLabel || (qr.status==='bound' && qr.targetType==='SKU')}}" bindtap="scan" disabled="{{busy}}">扫描其他道具码</button>
+</view>
 <login-sheet visible="{{loginVisible}}" return-path="{{loginReturnPath}}" bindclose="closeLogin" bindauthenticated="loginSucceeded"/>

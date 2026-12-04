@@ -98,7 +98,7 @@ for(const name of ['props/reviews','inventory/movements'])test(name+' ignores la
 test('explicit renter order shortcut starts on page one without restoring a different search; returning from a child retains the current list', async () => {
   const f = fixture('demander');
   const first = f.page('orders/index');
-  await first.onLoad({ view: 'pending_accept' });
+  await first.onLoad({ view: 'pending_acceptance' });
   await first.onShow();
   first.setData({ keyword: '旧单号', submittedKeyword: '旧单号' });
   first.onPageScroll({ scrollTop: 310 });
@@ -109,7 +109,7 @@ test('explicit renter order shortcut starts on page one without restoring a diff
   await fresh.onShow();
   assert.equal(fresh.data.view, 'pending_receipt');
   assert.equal(fresh.data.submittedKeyword, '');
-  assert.equal(f.requests.at(-1), '/api/me/rental-orders?view=pending_receipt&page=1');
+  assert.equal(f.requests.at(-1), '/api/me/rental-order-feed?view=pending_receipt&page=1');
   assert.notEqual(f.scroll.at(-1), 310);
   const count = f.requests.length;
   fresh.onHide();
@@ -181,4 +181,24 @@ test('renter checklist pull-to-refresh still loads personal checklists and stops
   assert.ok(f.requests.some(url => url.startsWith('/api/me/checklists?')));
   assert.ok(f.requests.every(url => !url.includes('factory-props')));
   assert.equal(stopped, 1);
+});
+
+test('我的租赁一次读角标，六个入口和全部订单各传自己的分类', async () => {
+  const f = fixture('demander'), mine = f.page('mine/index');
+  const path = '/api/me/rental-order-feed/counts';
+  f.table[path] = { all: 5, pending_payment: 0, pending_acceptance: 2, pending_receipt: 0,
+    renting: 2, returning: 0, pending_review: 1, closed: 0, completed: 0, processing: 0 };
+  await mine.onShow();
+  assert.deepEqual(f.requests, [path]);
+  assert.equal(mine.data.orderCounts.pending_acceptance, 2);
+  const views = mine.data.orders.map(x => x.code);
+  assert.equal(views.join(','), 'pending_payment,pending_acceptance,pending_receipt,renting,returning,pending_review');
+  for (const view of [...views, 'all']) {
+    mine.openOrders({currentTarget:{dataset:{view}}});
+    assert.equal(f.nav.pop(), '/pages/orders/index?view=' + view);
+  }
+  const list = f.page('orders/index');
+  await list.onLoad({});
+  await list.onShow();
+  assert.equal(f.requests.at(-1), '/api/me/rental-order-feed?view=all&page=1');
 });

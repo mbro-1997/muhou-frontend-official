@@ -1,5 +1,13 @@
 const c = require('./custom'),
   ui = require('./trading-page');
+const { displayMinute } = require('./display-time');
+const statusTones = {
+  draft: 'neutral', withdrawn: 'neutral', payment_closed: 'neutral',
+  quoted: 'attention', pending_payment: 'attention', user_revision_requested: 'attention',
+  factory_declined: 'alert', user_cancelled: 'alert', after_sale: 'alert',
+  cancelled: 'alert', intervention: 'alert',
+};
+
 module.exports = (factory) =>
   require('../session/page')({
     data: {
@@ -59,7 +67,19 @@ module.exports = (factory) =>
           for (const row of result.items) {
             if (seen.has(row.id)) continue;
             seen.add(row.id);
-            rows.push(c.display(row));
+            const view = c.display(row);
+            view.updatedTime = displayMinute(row.updatedAt);
+            view.tone = statusTones[row.state] || 'positive';
+            view.label = c.labels[row.state] || '状态待确认';
+            view.listTitle = row.title || ('购买订单 #' + String(row.number || row.id).slice(-4));
+            view.amount = view.amount.replace(/\.00$/, '');
+            if (factory) {
+              view.tail = String(row.number || row.id).slice(-4);
+              view.openLabel = kind === 'orders' ? '查看订单' : row.state === 'submitted' ? '去评估' : row.state === 'quoted' ? '查看报价' : '查看需求';
+              if (row.state === 'submitted') { view.label = '待评估'; view.tone = 'attention'; }
+              if (row.state === 'quoted') view.tone = 'positive';
+            }
+            rows.push(view);
           }
           total = Number(result.total);
           page = i;
@@ -72,7 +92,7 @@ module.exports = (factory) =>
           total,
           exhausted,
           loadedRevision: revision,
-          choices: ['全部状态', ...c.states[kind].map((k) => c.labels[k])],
+          choices: ['全部状态', ...c.states[kind].map(k => factory && k === "submitted" ? "待评估" : c.labels[k])],
           filterIndex: c.states[kind].indexOf(status) + 1,
           filterLabel: c.labels[status] || '全部状态',
         });
@@ -92,7 +112,7 @@ module.exports = (factory) =>
     tab(e) {
       if (this.data.busy) return;
       this.setData({
-        kind: e.detail.value,
+        kind: e.currentTarget?.dataset?.kind || e.detail.value,
         status: '',
         page: 0,
         rows: [],
@@ -102,7 +122,7 @@ module.exports = (factory) =>
     filter(e) {
       if (this.data.busy) return;
       this.setData({
-        status: c.states[this.data.kind][Number(e.detail.value) - 1] || '',
+        status: c.states[this.data.kind][Number(e.currentTarget?.dataset?.index ?? e.detail.value) - 1] || '',
         rows: [],
         total: 0,
         exhausted: false,

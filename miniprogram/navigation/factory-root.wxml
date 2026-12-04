@@ -1,57 +1,77 @@
 <import src="warehouse.wxml"/>
+<wxs module="show" src="../templates/display.wxs"/>
 <template name="factory-root">
 <view class="factory-root" bindtouchstart="activity">
 <view wx:if="{{rootLoading&&!factoryProfile}}" class="empty"><mj-loading label="正在加载工厂状态"/></view>
-<view wx:if="{{factoryProfile}}" class="factory-identity"><view class="factory-avatar">厂</view><view><view class="factory-name">{{factoryProfile.materials.factoryName}}</view><view class="muted">{{factoryProfile.factoryStatus==='active'?'已入驻':factoryProfile.factoryStatus==='suspended'?'经营暂停':'工厂已停用'}}</view></view></view>
+<view wx:if="{{rootIndex===1}}" class="factory-hero">
+  <view class="factory-name">发布新道具</view>
+  <view class="muted">{{factoryProfile.materials.factoryName}} · 选择管理方式，填写资料后提交平台审核</view>
+</view>
+<view wx:elif="{{factoryProfile && rootIndex!==2}}" class="factory-hero factory-identity">
+  <view class="factory-avatar">{{factoryProfile.materials.factoryName[0] || '厂'}}</view>
+  <view class="factory-user"><view class="factory-name">{{factoryProfile.materials.factoryName}}</view>
+    <mj-status-tag tone="success" label="{{factoryProfile.factoryStatus==='active'?'已入驻':factoryProfile.factoryStatus==='suspended'?'经营暂停':'工厂已停用'}}"/>
+  </view>
+  <button wx:if="{{rootIndex===0 && factoryProfile.factoryStatus==='active' && factoryContext.accessMode!=='restricted'}}" class="factory-hero-btn" bindtap="factoryScan">扫码履约</button>
+  <button wx:elif="{{rootIndex===3}}" class="factory-hero-btn" data-key="profile" bindtap="factoryOpen">工厂资料 ›</button>
+</view>
 <view wx:if="{{factoryContext.accessMode==='restricted'||(factoryProfile&&factoryProfile.factoryStatus!=='active')}}" class="feedback">当前账号或工厂使用受限。已有资料与记录按权限查看，业务操作以页面可用动作为准。</view>
 <block wx:if="{{rootIndex===0}}">
   <view class="panel">
     <mj-heading title="租赁订单">
       <button class="factory-text-action" bindtap="factoryOrderList">全部订单{{tradeOverview?' '+tradeOverview.allOrderCount:''}} ›</button></mj-heading>
     <view class="factory-order-grid">
-      <view data-view="pending_accept" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.pendingAcceptCount:'—'}}<text>待接单</text></view>
-      <view data-view="pending_outbound" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.pendingOutboundCount:'—'}}<text>待出库</text></view>
-      <view data-view="return_checking" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.returnCheckingCount:'—'}}<text>待核验</text></view>
-      <view data-view="exceptions" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.exceptionOrderCount:'—'}}<text>异常处理</text></view>
+      <view class="{{tradeOverview.pendingAcceptCount>0?'kpi-pending':''}}" data-view="pending_accept" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.pendingAcceptCount:'—'}}<text>待接单</text></view>
+      <view class="{{tradeOverview.pendingOutboundCount>0?'kpi-pending':''}}" data-view="pending_outbound" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.pendingOutboundCount:'—'}}<text>待出库</text></view>
+      <view class="{{tradeOverview.returnCheckingCount>0?'kpi-pending':''}}" data-view="return_checking" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.returnCheckingCount:'—'}}<text>待核验</text></view>
+      <view class="{{tradeOverview.exceptionOrderCount>0?'kpi-alert':''}}" data-view="exceptions" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.exceptionOrderCount:'—'}}<text>异常处理</text></view>
     </view>
-    <button class="factory-text-action factory-refunds" data-view="refund_exception" bindtap="factoryOrderList">退款异常 {{tradeOverview?tradeOverview.refundExceptionCount:'—'}} ›</button>
+    <button class="factory-text-action factory-refunds {{tradeOverview.refundExceptionCount>0?'kpi-alert':''}}" data-view="refund_exception" bindtap="factoryOrderList"><text>退款异常</text><text>{{tradeOverview?tradeOverview.refundExceptionCount:'—'}} ›</text></button>
   </view>
   <view wx:if="{{tradeMessage}}" class="feedback">{{tradeMessage}}<button bindtap="factoryOrdersRetry">重试读取</button></view>
   <view class="panel">
     <mj-heading title="待处理租赁订单">
       <button class="factory-text-action" data-view="factory_pending" bindtap="factoryOrderList">查看全部 ›</button></mj-heading>
     <view wx:for="{{tradeOrders}}" wx:key="id" class="factory-task" data-id="{{item.id}}" bindtap="factoryOrder">
-      <view class="factory-task-top"><text class="pill">{{item.label}}</text><text class="muted">租赁订单</text></view>
-      <view class="factory-task-title">{{item.orderNo}}</view>
-      <view class="muted">{{item.startDate}} 至 {{item.endDate}} · ¥{{item.paid}}</view>
-      <view class="factory-task-bottom"><text>{{item.nextDeadlineText}}</text>
-        <button class="factory-task-action" data-id="{{item.id}}" catchtap="factoryOrder">查看订单</button></view>
+      <view class="factory-task-top"><mj-status-tag tone="warning" label="{{item.label}}"/><text class="order-tail">订单 #{{show.tail(item.orderNo || item.id)}}</text></view>
+      <view class="factory-task-title">{{item.propSummary || '租赁订单 · 待处理'}}</view>
+      <view class="factory-task-meta"><text>{{item.startDate}} 至 {{item.endDate}}</text><text class="task-money">¥{{show.money(item.paid)}}</text></view>
+      <view class="factory-task-bottom"><text>{{item.homeDeadline}}</text>
+        <button wx:if="{{item.displayStatus==='return_checking'}}" class="factory-task-action checking" data-id="{{item.id}}" catchtap="factoryVerify">去核验</button>
+        <button wx:else class="factory-task-action" data-id="{{item.id}}" catchtap="factoryOrder">查看订单</button></view>
     </view>
     <view wx:if="{{!tradeOrders.length && !tradeMessage}}" class="factory-home-state">
-      <view><mj-loading wx:if="{{tradeBusy && !tradePage}}" label="正在读取待处理订单"/><text wx:else>暂无待处理订单</text></view>
+      <view><mj-loading wx:if="{{tradeBusy && !tradePage}}" label="正在读取待处理订单"/><view wx:else><view>当前暂无待处理订单</view><text class="muted">所有接单、出库与归还核验均已处理完毕</text></view></view>
 
     </view>
     <button wx:if="{{!tradeExhausted && tradeOrders.length<tradeTotal}}" bindtap="factoryOrdersMore" disabled="{{tradeBusy}}">加载更多待处理订单</button>
   </view>
 </block>
 <block wx:elif="{{rootIndex===1}}">
-  <mj-heading title="发布道具" subtitle="选择管理方式，填写资料后提交审核。"/>
-  <button wx:for="{{['A','B']}}" wx:key="*this" class="factory-publish" data-type="{{item==='A'?'A_ASSET':'B_CONSUMABLE'}}"
+  <button wx:for="{{['A','B']}}" wx:key="*this" class="factory-publish {{item==='B'?'quantity':''}}" data-type="{{item==='A'?'A_ASSET':'B_CONSUMABLE'}}"
     bindtap="factoryCreate" hover-stay-time="{{0}}" disabled="{{!factoryProfile||factoryProfile.factoryStatus!=='active'||factoryContext.accessMode==='restricted'}}">
-    <text class="asset-letter {{item==='B'?'quantity':''}}">{{item}}</text>
-    <view class="publish-copy"><view class="heading">{{item}} 类道具</view><text class="muted">{{item==='A'?'逐件追踪实物，每件都有独立标签。':'按同款规格记录库存数量。'}}</text></view>
-    <text class="arrow">›</text>
+    <view class="publish-head"><text class="asset-letter">{{item}}</text><view class="publish-copy">
+      <view class="heading">{{item}} 类道具 · {{item==='A'?'一物一码':'数量库存'}}</view>
+      <view class="muted">{{item==='A'?'逐件追踪实物，每件都有独立标签':'按同款规格记录库存数量'}}</view>
+    </view><text class="publish-go">去发布 ›</text></view>
+    <view class="publish-tags"><text wx:for="{{item==='A'?['独立二维码标签','逐件扫码出入库','适合高价值单品']:['批量登记库存','免逐件贴标','适合成套小件']}}" wx:for-item="tag" wx:key="*this">{{tag}}</text></view>
+    <view class="publish-desc">{{item==='A'?'适用场景：复古家具、大型景片、定制灯具等需逐件核验的道具。':'适用场景：成批餐具、装饰摆件、标准化围栏等按数量清点交付的道具。'}}</view>
   </button>
+  <view class="panel publish-guide"><view class="heading">上架流程一览</view><view class="publish-steps">
+    <view><text>1</text><view>填写资料</view><label>上传实拍图、尺寸与日租金</label></view>
+    <view><text>2</text><view>平台审核</view><label>提交资料后查看审核结果</label></view>
+    <view><text>3</text><view>贴标出库</view><label>A 类逐件贴标后进入可租库存</label></view>
+  </view></view>
 </block>
 <template wx:elif="{{rootIndex===2}}" is="warehouse" data="{{items,message,busy,tab,keyword,submittedKeyword,page,total,assetType,hasPendingLabel,selection,warehouseFilters,warehouseLoaded}}"/>
 <block wx:elif="{{rootIndex===3}}">
   <block wx:for="{{factoryMenus}}" wx:key="title" wx:for-item="group">
-    <view class="menu-title">{{group.title}}</view>
-    <view class="panel factory-menu mine-grid">
+    <view class="panel factory-menu"><view class="menu-title">{{group.title}}</view>
+    <view class="mine-grid">
       <view wx:for="{{group.items}}" wx:key="key" class="mine-tool" aria-role="button" data-key="{{item.key}}" bindtap="factoryOpen">
-        <view class="tool-icon tool-{{item.icon}}" aria-hidden="true"></view><text>{{item.label}}</text>
+        <view class="tool-icon {{item.highlight ? 'highlight' : ''}}" aria-hidden="true"><mj-icon name="{{item.icon}}" size="{{22}}"/></view><text>{{item.label}}</text>
       </view>
-    </view>
+    </view></view>
   </block>
   <button class="secondary-btn" bindtap="factoryLogout">退出登录</button>
 </block>

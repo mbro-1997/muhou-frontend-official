@@ -1,0 +1,11 @@
+<view wx:if="{{message}}" class="feedback">{{message}}<button wx:if="{{!current && !unknown}}" bindtap="load" disabled="{{loading}}">重试</button></view>
+<view wx:if="{{unknown}}" class="mj-card verify-card">
+  <view class="title">正在确认提交结果</view>
+  <button wx:if="{{requestId}}" class="request-id" data-value="{{requestId}}" bindtap="copyNumber">复制提交编号</button>
+  <button class="primary" bindtap="recover" loading="{{busy && !returnRefresh}}">查询原提交</button>
+  <button class="secondary" bindtap="retryOriginal" disabled="{{busy || !canRetryOriginal}}">使用原编号重试</button>
+  <button wx:if="{{canRefillOriginal}}" class="secondary" bindtap="refillOriginal" disabled="{{busy}}">重新填写并沿用原编号</button>
+</view>
+<view class="verify-actions">
+  <button wx:if="{{!editing && !unknown && current.canSubmit}}" class="primary" bindtap="resubmit">{{application ? '重新提交材料' : '填写认证资料 ›'}}</button>
+</view>

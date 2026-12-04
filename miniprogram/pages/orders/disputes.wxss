@@ -1,2 +1,4 @@
 @import "../../styles/trading.wxss";
 @import "../../styles/surfaces.wxss";
+@import "../../styles/renter-trade.wxss";
+@import "../../styles/disputes.wxss";

@@ -36,9 +36,9 @@ test('晚提交配送展示后端截止，手机时间和实际送达时间不�
   try {
     for (const phoneTime of ['2020-01-01T00:00:00.000+08:00','2040-01-01T00:00:00.000+08:00']) {
       await load(f,sample(),phoneTime);
-      assert.equal(f.page.data.detail.acceptanceTime,'2026年11月26日 10:00:00.123（北京时间）');
-      assert.match(render(f.page), /验收截止 2026年11月26日 10:00:00.123/);
-      assert.match(render(f.page), /2026年11月20日/);
+      assert.equal(f.page.data.detail.acceptanceTime,'2026-11-26 10:00:00');
+      assert.match(render(f.page), /验收截止 2026-11-26 10:00:00(?!\.)/);
+      assert.match(render(f.page), /2026-11-20/);
     }
   } finally { f.page.onHide(); }
 });
@@ -50,7 +50,7 @@ test('返工详情展示当前版本保存截止，旧交付记录不覆盖', as
   d.acceptanceDeadlineAt='2026-11-27T12:34:56.789+08:00';
   try {
     await load(f,d);
-    assert.match(render(f.page), /验收截止 2026年11月27日 12:34:56.789/);
+    assert.match(render(f.page), /验收截止 2026-11-27 12:34:56(?!\.)/);
     assert.equal(f.page.data.detail.deliveries.length,2);
   } finally { f.page.onHide(); }
 });
@@ -67,7 +67,7 @@ test('自提登记显示待买家确认，自提确认返回截止后才展示�
     Object.assign(d.deliveries[0],{state:'delivered',deliveredAt:'2026-11-24T10:00:00.123+08:00'});
     await load(f,d);
     assert.doesNotMatch(render(f.page), /待买家确认自提/);
-    assert.match(render(f.page), /验收截止 2026年11月26日 10:00:00.123/);
+    assert.match(render(f.page), /验收截止 2026-11-26 10:00:00(?!\.)/);
   } finally { f.page.onHide(); }
 });
 test('原工厂交付页编译后显示实际送达、凭证和提交提示，自提不提前承诺起算', async () => {

@@ -4,7 +4,7 @@ const label = require("../../services/prop-label");
 const { hint } = require("../../services/form-error");
 
 Component({
-  properties: { sku: Object, qrId: String, targetId: String },
+  properties: { withRecord: Boolean, sku: Object, qrId: String, targetId: String },
   data: { file: "", busy: false, retryImage: false, qr: null, notice: "" },
   observers: {
     "qrId, targetId, sku.id, sku.version": function (...values) {

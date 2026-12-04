@@ -1,2 +1,15 @@
-@import "../../styles/trading.wxss";
-@import "../../styles/surfaces.wxss";
+.ratings { padding:0 14px calc(24px + env(safe-area-inset-bottom)); color:var(--mj-ink); }
+.ratings-controls { position:sticky; z-index:2; top:0; margin:0 -14px 12px; padding:10px 14px; background:var(--mj-paper); border-bottom:1px solid var(--mj-line); }
+.ratings-tabs { display:flex; gap:4px; padding:4px; background:var(--mj-soft); border-radius:12px; }
+.ratings-tabs button { flex:1; min-width:0; margin:0; border-radius:10px; background:transparent; font-size:14px; font-weight:700; color:var(--mj-muted); }
+.ratings-tabs button.selected { background:var(--mj-ink); color:var(--mj-brand); }
+.review-card { padding:14px; margin-bottom:12px; border:1px solid var(--mj-line); border-radius:16px; background:var(--mj-paper); }
+.review-line { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:14px; font-weight:700; }
+.review-stars { color:var(--mj-warning-ink); letter-spacing:1px; }
+.review-tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+.review-tags text { color:var(--mj-brand-ink); background:var(--mj-brand-soft); font-size:12px; padding:3px 8px; border-radius:999px; }
+.review-content { font-size:14px; overflow-wrap:anywhere; margin:10px 0; }
+.review-meta,.review-empty text { font-size:12px; font-weight:400; color:var(--mj-muted); }
+.review-meta { border-top:1px solid var(--mj-line); padding-top:10px; margin-top:12px; }
+.review-empty { padding:32px 14px; text-align:center; font-weight:700; }
+.review-empty text { display:block; margin-top:6px; }

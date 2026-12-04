@@ -2,4 +2,4 @@
 
 @import "../../navigation/renter-empty.wxss";
 
-@import "../../styles/checklist-list.wxss";
+@import "../../styles/planning.wxss";

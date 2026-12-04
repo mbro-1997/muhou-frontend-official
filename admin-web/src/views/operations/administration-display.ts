@@ -1,3 +1,4 @@
+import { formatField, shortCode } from "../../utils/format";
 export type Dashboard = {
   asOf: string;
   pending: string;
@@ -43,9 +44,9 @@ export const labels: Record<string, string> = {
   username: "登录名",
   password: "初始密码",
   reason: "操作原因",
-  enabled: "启用",
+  enabled: "账号状态",
   roleCode: "角色",
-  identityEnabled: "身份有效",
+  identityEnabled: "管理员身份",
   lastLoginAt: "最近登录",
   menuIds: "授权节点",
   ruleCode: "规则编码",
@@ -141,7 +142,6 @@ export const listColumns: Record<string, string[]> = {
     "operationCode",
     "target",
     "caseId",
-    "reason",
     "resultStatus",
     "traceId",
     "createdAt",
@@ -165,6 +165,36 @@ export const listNames: Record<string, string> = {
   users: "用户列表",
 };
 export const stateText: Record<string, string> = {
+  factory_onboarding_review: "工厂入驻审核",
+  factory_profile_change_review: "工厂资料变更审核",
+  factory_change: "工厂资料变更",
+  factory_material_read: "查看工厂材料",
+  prop_material_read: "查看道具材料",
+  factory_material_view: "查看工厂材料",
+  prop_material_view: "查看道具材料",
+  trade_detail_read: "查看交易详情",
+  verification_material_cleanup: "清理认证材料",
+  verification_material: "认证材料",
+  factory_profile: "工厂资料",
+  factory_onboarding_audit: "工厂入驻申请",
+  factory_profile_change_audit: "工厂资料变更申请",
+  factory_invitation_create: "生成工厂邀请码",
+  factory_invite_code: "工厂邀请码",
+  realname_sensitive_view: "查看实名敏感资料",
+  realname_approve: "通过实名认证",
+  user_realname_verification: "实名认证申请",
+  sku: "道具",
+  approve_prop_sku: "通过道具审核",
+  reject_prop_sku: "驳回道具审核",
+  approve_factory_onboarding: "通过工厂入驻",
+  approve_prop_stock: "通过库存调整",
+  reject_prop_stock: "驳回库存调整",
+  approve_prop_sn: "通过逐件实物调整",
+  prop_stock_adjustment_audit: "数量库存调整",
+  prop_sn_adjustment_audit: "实物库存调整",
+  issue_qr: "签发道具标签",
+  approve_prop_qr_exception: "通过二维码异常审核",
+  prop_qr_exception_record: "二维码异常记录",
   refund_order_line: "退款明细",
   payment_order: "支付单",
   compensation_receivable: "订单补缴",
@@ -190,7 +220,7 @@ export const stateText: Record<string, string> = {
   qr_exception: "二维码异常",
   realname_review: "实名审核",
   student_verification_review: "学生认证审核",
-  factory_onboarding: "工厂入驻",
+  factory_onboarding: "工厂入驻审核",
   factory_profile_change: "工厂资料变更",
   sku_audit: "SKU 资料申请",
   sn_adjustment: "实物库存调整",
@@ -220,15 +250,19 @@ export const stateText: Record<string, string> = {
   admin: "管理员",
 };
 export function displayCell(row: Row, key: string): string {
-  if (key === "target") return [row.targetType, row.targetId].filter(Boolean).join(" · ");
+  if (key === "target") return [stateText[row.targetType] || "其他业务对象", row.targetId && shortCode(row.targetId)].filter(Boolean).join(" · ");
   if (key === "title" && row.source)
-    return [row.title, stateText[row.source.sourceType] || row.source.sourceType, row.source.sourceId]
+    return [row.title, stateText[row.source.sourceType] || "其他业务来源", row.source.sourceId && shortCode(row.source.sourceId)]
       .filter(Boolean)
       .join(" · ");
+  if (row[key] == null && ["enabled", "identityEnabled"].includes(key)) return "—";
+  if (key === "sourceModule") return row[key] ? moduleName(String(row[key])) : "—";
   if (key === "enabled") return row.enabled ? "启用" : "停用";
   if (key === "identityEnabled") return row.identityEnabled ? "有效" : "停用";
   if (key === "deadlineAt" && !row[key]) return "未设置";
-  if (!(key in row)) return key === "reason" ? "详见详情" : "未提供";
+  if (!(key in row)) return "—";
+  if (row[key] && ["operationCode", "targetType", "caseType", "sourceType"].includes(key)) return stateText[row[key]] ?? ({ operationCode: "其他审计操作", caseType: "其他案件类型" }[key] || "其他业务对象");
+  if (["title", "username", "nickname", "reason", "description"].includes(key)) return format(row[key]);
   return stateText[String(row[key])] || format(row[key]);
 }
 
@@ -243,7 +277,7 @@ function format(value: unknown): string {
       .map(([key, item]) => (labels[key] || key) + " " + format(item))
       .join(" · ");
   }
-  return String(value);
+  return formatField(String(value));
 }
 export const ruleChoices: Record<string, string> = {
   all_user: "全部用户",
@@ -275,3 +309,10 @@ export const opts: Record<string, string[]> = {
     "custom_after_sale",
   ],
 };
+
+const modules: Record<string, string> = {
+  "01": "登录与账号", "02": "道具与库存", "03": "方案与清单", "04": "租赁订单",
+  "05": "物流与出入库", "06": "仲裁", "07": "评价与信用", "08": "后台管理",
+  "09": "微信客服", "10": "分享与共创", "11": "定制购买", "12": "优惠券运营",
+};
+export function moduleName(code: string) { return modules[code] || stateText[code] || "其他模块"; }

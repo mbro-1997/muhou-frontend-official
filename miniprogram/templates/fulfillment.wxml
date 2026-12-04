@@ -1,8 +1,8 @@
 <template name="scan-progress">
     <view class="panel">
-      <view class="heading"><text>{{view==='outbound'?'扫码确认':'归还道具核对'}}</text><text class="tag">{{progress===expected && expected?'核对完成':'待核对'}}</text></view>
+      <view class="heading"><text>{{view==='outbound'?'扫码确认':'归还道具核对'}}</text><mj-status-tag tone="{{progress===expected && expected ? 'success' : 'warning'}}" label="{{progress===expected && expected?'核对完成':'待核对'}}"/></view>
       <view class="scan-toolbar">
-        <view class="scan-progress"><text class="bold">已核对 {{progress}} / {{expected}}</text><text class="muted">本单道具</text></view>
+        <view class="scan-progress"><text class="bold">已核对 {{progress}} / {{expected}}</text><view class="scan-meter" aria-hidden="true"><view style="width:{{expected ? (progress>=expected?100:100*progress/expected) : 0}}%"></view></view></view>
         <button wx:if="{{canScan}}" class="scan-button" bindtap="scan" disabled="{{busy || pending}}">{{progress?'继续扫码':'扫码'}}</button>
       </view>
       <view wx:for="{{items}}" wx:key="itemId" class="row"><view class="check-item"><text>{{item.name}}</text><text class="muted">{{item.assetType==='A_ASSET'?'A 类 · 实物':'B 类 · 数量'}}</text></view><text>{{item.checkedQuantity}} / {{item.expectedQuantity}}</text></view>
@@ -16,8 +16,17 @@
   <view wx:if="{{message}}" class="alert" role="alert">{{message}}<button bindtap="load" disabled="{{busy}}">刷新进度</button><button wx:if="{{pending}}" bindtap="recover" disabled="{{busy}}">查询原操作</button></view>
   <view wx:if="{{!detail && !message}}" class="panel muted"><mj-loading wx:if="{{busy && !returnRefresh}}" label="正在读取履约进度"/><text wx:else>暂无可查看的履约记录</text></view>
   <block wx:if="{{detail}}">
+    <scroll-view wx:if="{{(factory || !returnItems) && !(canReport && issueOpen)}}" class="stage-bar" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="stage-{{returnItems?'returnItems':view}}">
+      <view class="stage-track" aria-label="履约阶段">
+        <block wx:for="{{stages}}" wx:key="code">
+          <button id="stage-{{item.code}}" class="stage-pill {{!returnItems && view===item.code?'active':''}}" data-view="{{item.code}}" bindtap="changeStage" disabled="{{busy}}">{{item.label}}</button>
+          <button wx:if="{{factory && item.code==='returnCheck'}}" id="stage-returnItems" class="stage-pill {{returnItems?'active':''}}" data-view="returnItems" bindtap="changeStage" disabled="{{busy}}">归还道具核对</button>
+        </block>
+        <button wx:if="{{canReport}}" class="stage-pill" bindtap="openIssue" disabled="{{busy || pending}}">上报异常</button>
+      </view>
+    </scroll-view>
     <block wx:if="{{canReport && issueOpen}}">
-      <view class="panel hero"><view class="heading">{{view==='receipt'?'上报收货问题':'上报使用中异常'}}</view><view class="muted">订单 {{detail.orderNo}} · {{detail.factoryName}}</view></view>
+      <view class="panel hero"><view class="heading">{{view==='receipt'?'上报收货问题':'上报使用中异常'}}</view><view class="muted">订单 #{{shortOrderNo}} · {{detail.factoryName}}</view></view>
       <view class="panel">
         <view class="heading">涉及道具与问题</view>
         <view wx:for="{{issueRows}}" wx:key="index" class="item">
@@ -41,16 +50,16 @@
           <label><radio value="paused" checked="{{issueEffect==='paused'}}"/>暂停履约，申请客服介入</label>
         </radio-group>
       </view>
-      <view class="foot"><button bindtap="closeIssue" disabled="{{busy || pending}}">返回核验</button><button wx:if="{{pending}}" bindtap="recover" disabled="{{busy}}">查询原操作</button><button wx:else class="primary" bindtap="submitIssue" disabled="{{busy}}">提交问题</button></view>
+      <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions foot"><button bindtap="closeIssue" disabled="{{busy || pending}}">返回核验</button><button wx:if="{{pending}}" bindtap="recover" disabled="{{busy}}">查询原操作</button><button wx:else class="primary" bindtap="submitIssue" disabled="{{busy}}">提交问题</button></view></mj-bottom-bar>
     </block>
     <block wx:elif="{{returnItems}}">
       <template is="scan-progress" data="{{view, progress, expected, canScan, busy, pending, items, records, moreRecords}}"/>
-      <view class="foot"><button wx:if="{{pending}}" bindtap="recover" disabled="{{busy}}">查询原操作</button><button class="primary" bindtap="navigationBack">返回归还核验</button></view>
+      <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions foot"><button wx:if="{{pending}}" bindtap="recover" disabled="{{busy}}">查询原操作</button><button class="primary" bindtap="backToReturnCheck">返回归还核验</button></view></mj-bottom-bar>
     </block>
     <block wx:else>
-    <view class="panel hero">
-      <view class="heading"><text>{{view==='outbound'?detail.factoryName:view==='shipment'?(pickup?(factory?'按订单安排取回':'工厂取回安排'):(actions.save?'填写归还信息':'归还发出记录')):view==='receipt'?(actions.confirm?'待确认收货':'收货核验'):view==='returnCheck'?(detail.disputes.terminationActive?'终止订单入库':'归还核验'):view==='complete'?'核验结果':'履约记录'}}</text><text wx:if="{{view!=='history'}}" class="tag">{{statusText}}</text></view>
-      <view class="muted">订单 {{detail.orderNo}} · {{detail.startDate}} 至 {{detail.endDate}}</view>
+    <view class="panel hero {{view==='complete'?'result-hero':''}}">
+      <view class="heading"><text>{{view==='outbound'?(factory?'出库留证':detail.factoryName):view==='shipment'?(pickup?(factory?'按订单安排取回':'工厂取回安排'):(actions.save?'填写归还信息':'归还发出记录')):view==='receipt'?(actions.confirm?'待确认收货':'收货核验'):view==='returnCheck'?(detail.disputes.terminationActive?'终止订单入库':'归还核验'):view==='complete'?(dates.closedAt?'核验完成':'核验结果'):'履约记录'}}</text><mj-status-tag wx:if="{{view!=='history'}}" tone="warning" label="{{statusText}}"/></view>
+      <view class="order-strip"><text>租期 {{detail.startDate}} 至 {{detail.endDate}}</text><text>订单 #{{shortOrderNo}}</text></view>
       <view wx:if="{{view==='outbound'}}" class="row"><text>去程方式</text><text>{{modeText}}</text></view>
       <block wx:if="{{view==='outbound' && hasRequirements}}">
         <view class="subhead">运输要求</view>
@@ -59,11 +68,11 @@
       <view wx:if="{{view==='shipment' && pickup && !factory}}" class="muted">工厂安排取回后，可在此查看预计到厂时间。</view>
       <view wx:if="{{context.overdue}}" class="alert">已超过原租期，待归还核验</view>
       <view wx:if="{{!context.disputeProtectionReady}}" class="notice">异议处理尚未开放，正常交接和自动收尾已暂停。如需处理，请联系平台。<button open-type="contact">联系平台客服</button></view>
-      <view wx:if="{{view==='receipt' && dates.startAt}}" class="row"><text>核验开始</text><text>{{dates.startAt}}</text></view>
-      <view wx:if="{{view==='receipt' && !root.confirmedAt && dates.deadlineAt}}"><view class="row"><text>核验截止</text><text>{{dates.deadlineAt}}</text></view><view class="notice">{{root.paused?'收货核验已暂停':remaining}}</view></view>
-      <view wx:if="{{view==='receipt' && dates.confirmedAt}}" class="row"><text>实际收货</text><text>{{dates.confirmedAt}}</text></view>
+      <view wx:if="{{view==='receipt' && dates.startAt}}" class="row"><text>核验开始</text><text class="instant">{{dates.startAt}}</text></view>
+      <view wx:if="{{view==='receipt' && !root.confirmedAt && dates.deadlineAt}}"><view class="row"><text>核验截止</text><text class="instant">{{dates.deadlineAt}}</text></view><view class="notice">{{root.paused?'收货核验已暂停':remaining}}</view></view>
+      <view wx:if="{{view==='receipt' && dates.confirmedAt}}" class="row"><text>实际收货</text><text class="instant">{{dates.confirmedAt}}</text></view>
     </view>
-    <view wx:if="{{view==='returnCheck'}}" class="panel"><view class="heading">归还记录</view><view class="row"><text>归还方式</text><text>{{modeText}}</text></view><view wx:if="{{shipmentTime}}" class="row"><text>{{pickup?'开始取回':'发出时间'}}</text><text>{{shipmentTime}}</text></view><view class="row"><text>核验开始</text><text>{{dates.startAt || '待开始'}}</text></view><view wx:if="{{dates.warningAt && !root.closedAt}}" class="row"><text>预警时间</text><text>{{dates.warningAt}}</text></view><view wx:if="{{dates.autoCloseAt && !root.closedAt && !detail.disputes.terminationActive}}" class="row"><text>预计自动关闭</text><text>{{dates.autoCloseAt}}</text></view><view class="notice">{{root.claimCreated?'本次归还已有索赔。':'请检查数量、外观、清洁及包装。无异常入库无需拍照。'}}</view></view>
+    <view wx:if="{{view==='returnCheck'}}" class="panel"><view class="heading">归还记录</view><view class="row"><text>归还方式</text><text>{{modeText}}</text></view><view wx:if="{{shipmentTime}}" class="row"><text>{{pickup?'开始取回':'发出时间'}}</text><text class="instant">{{shipmentTime}}</text></view><view class="row"><text>核验开始</text><text class="instant">{{dates.startAt || '待开始'}}</text></view><view wx:if="{{dates.warningAt && !root.closedAt}}" class="row"><text>预警时间</text><text class="instant">{{dates.warningAt}}</text></view><view wx:if="{{dates.autoCloseAt && !root.closedAt && !detail.disputes.terminationActive}}" class="row"><text>预计自动关闭</text><text class="instant">{{dates.autoCloseAt}}</text></view><view class="notice">{{root.claimCreated?'本次归还已有索赔。':'请检查数量、外观、清洁及包装。无异常入库无需拍照。'}}</view></view>
     <template wx:if="{{view==='outbound'}}" is="scan-progress" data="{{view, progress, expected, canScan, busy, pending, items, records, moreRecords}}"/>
     <view wx:if="{{view==='returnCheck'}}" class="panel">
       <view class="heading">核验步骤</view>
@@ -75,7 +84,7 @@
       <view wx:if="{{claim.canRecord || claim.records.length}}" class="panel">
         <view class="heading">索赔实物核验</view>
         <view wx:for="{{claim.lines}}" wx:key="reservationId" class="item">
-          <view class="bold">{{item.name}} {{item.snCode}}</view><view>仍占用 {{item.heldQuantity}} 件，待登记 {{item.unrecordedQuantity}} 件</view>
+          <view class="bold">{{item.name}} {{item.snCode?'SN …'+show.tail(item.snCode):''}}</view><view>仍占用 {{item.heldQuantity}} 件，待登记 {{item.unrecordedQuantity}} 件</view>
           <button wx:if="{{claim.canRecord && item.unrecordedQuantity}}" data-claim="{{ci}}" data-line="{{index}}" bindtap="openStock" disabled="{{busy || pending}}">登记核验结果</button>
         </view>
         <view wx:for="{{claim.records}}" wx:key="id" class="item">
@@ -85,7 +94,7 @@
       </view>
     </block>
     <view wx:if="{{stockForm}}" class="panel">
-      <view class="heading">{{stockForm.name}} {{stockForm.snCode}}</view>
+      <view class="heading">{{stockForm.name}} {{stockForm.snCode?'SN …'+show.tail(stockForm.snCode):''}}</view>
       <dict-select value="{{stockForm.choice}}" range="{{stockChoices}}" range-key="label" data-field="choice" bindchange="editStock" title="实际处置" display="{{stockForm.choice==null?'请选择':stockChoices[stockForm.choice].label}}" quiet="{{returnRefresh}}"/>
       <label>数量<input id="field-stockForm-quantity" adjust-position="{{false}}" always-embed type="number" value="{{stockForm.quantity}}" disabled="{{stockForm.snId || stockForm.replacesId}}" data-field="quantity" bindinput="editStock"/></label>
       <textarea id="field-stockForm-remark" adjust-position="{{false}}" maxlength="500" value="{{stockForm.remark}}" data-field="remark" bindinput="editStock" placeholder="填写实际到厂核验或处置情况"/>
@@ -95,19 +104,18 @@
       <view class="heading">{{pickup?'取回安排':'归还方式'}}</view>
       <view class="row"><text>回程方式</text><text>{{modeText}}</text></view>
       <block wx:if="{{pickup}}">
-        <view class="row"><text>取回地址</text><text>{{detail.receiver.regionText}} {{detail.receiver.detailAddress}}</text></view>
+        <view class="row"><text>取回地址</text><text>{{show.region(detail.receiver.regionText)}} {{detail.receiver.detailAddress}}</text></view>
         <view wx:if="{{!factory}}" class="row"><text>联系人</text><text>{{detail.receiver.name}} {{pickupPhone}}</text></view>
       </block>
       <block wx:if="{{actions.save || actions.start_pickup}}">
-        <radio-group class="handover-methods" wx:if="{{!pickup}}" data-field="handoverMethod" bindchange="edit"><label><radio value="carrier" checked="{{form.handoverMethod==='carrier'}}"/>交给承运人</label><label><radio value="self_delivery" checked="{{form.handoverMethod==='self_delivery'}}"/>自行送回</label></radio-group>
-        <label class="row" wx:if="{{!pickup}}">交接时间有争议 <switch data-field="disputed" bindchange="edit" checked="{{form.disputed}}"/></label>
-        <text class="subhead">{{pickup?'预计到厂时间':(form.handoverMethod==='self_delivery'?'实际开始送回时间':'实际交运时间')}}（北京时间）</text>
+        <radio-group class="handover-methods" wx:if="{{!pickup}}" data-field="handoverMethod" bindchange="edit"><label class="{{form.handoverMethod==='carrier'?'selected':''}}"><radio color="var(--mj-ink)" value="carrier" checked="{{form.handoverMethod==='carrier'}}"/>交给承运人</label><label class="{{form.handoverMethod==='self_delivery'?'selected':''}}"><radio color="var(--mj-ink)" value="self_delivery" checked="{{form.handoverMethod==='self_delivery'}}"/>自行送回</label></radio-group>
+        <label class="row" wx:if="{{!pickup}}">交接时间有争议 <switch color="var(--mj-ink)" data-field="disputed" bindchange="edit" checked="{{form.disputed}}"/></label>
+        <text class="subhead">{{pickup?'预计到厂时间':(form.handoverMethod==='self_delivery'?'实际开始送回时间':'实际交运时间')}}</text>
         <view class="pickers"><picker mode="date" value="{{form.date}}" data-field="date" bindchange="edit"><view class="mj-system-picker"><text>{{form.date || '选择日期'}}</text></view></picker><picker mode="time" value="{{form.time}}" data-field="time" bindchange="edit"><view class="mj-system-picker"><text>{{form.time || '选择时间'}}</text></view></picker></view>
-        <label wx:if="{{!pickup}}">秒（可精确至毫秒）<input id="field-form-seconds" adjust-position="{{false}}" always-embed maxlength="6" value="{{form.seconds}}" placeholder="00" data-field="seconds" bindinput="edit"/></label>
         <block wx:if="{{!pickup && form.handoverMethod!=='self_delivery'}}"><input id="field-form-carrierName" adjust-position="{{false}}" always-embed maxlength="128" value="{{form.carrierName}}" placeholder="承运方（如有）" data-field="carrierName" bindinput="edit"/><input id="field-form-trackingNo" adjust-position="{{false}}" always-embed maxlength="128" value="{{form.trackingNo}}" placeholder="运单号，或在备注填写交接说明" data-field="trackingNo" bindinput="edit"/></block>
       </block>
-      <block wx:else><view class="row"><text>{{pickup?'开始取回':'实际发出'}}</text><text>{{dates.sentAt || '待实际交接'}}</text></view><view wx:if="{{dates.expectedArrivalAt}}" class="row"><text>预计到厂</text><text>{{dates.expectedArrivalAt}}</text></view><view wx:if="{{root.carrierName}}" class="row"><text>承运方</text><text>{{root.carrierName}}</text></view><view wx:if="{{root.trackingNo}}" class="row"><text>运输凭证号</text><text>{{root.trackingNo}}</text></view></block>
-      <view wx:if="{{dates.expectedCheckStartAt}}" class="row"><text>预计核验开始</text><text>{{dates.expectedCheckStartAt}}</text></view>
+      <block wx:else><view class="row"><text>{{pickup?'开始取回':'实际发出'}}</text><text class="instant">{{dates.sentAt || '待实际交接'}}</text></view><view wx:if="{{dates.expectedArrivalAt}}" class="row"><text>预计到厂</text><text class="instant">{{dates.expectedArrivalAt}}</text></view><view wx:if="{{root.carrierName}}" class="row"><text>承运方</text><text>{{root.carrierName}}</text></view><view wx:if="{{root.trackingNo}}" class="row"><text>运输凭证号</text><text>{{root.trackingNo}}</text></view></block>
+      <view wx:if="{{dates.expectedCheckStartAt}}" class="row"><text>预计核验开始</text><text class="instant">{{dates.expectedCheckStartAt}}</text></view>
     </view>
     <view wx:if="{{view==='shipment' && pickupFreight}}" class="panel"><view class="heading">运费状态</view>
       <view class="row"><text>回程预收运费</text><text>¥{{pickupFreight.prepaid}}</text></view>
@@ -137,39 +145,54 @@
     <view wx:if="{{(view==='outbound' || view==='shipment') && (actions.save || actions.start_pickup || root.remark)}}" class="panel"><view class="heading">备注</view><textarea id="field-form-remark" adjust-position="{{false}}" wx:if="{{actions.save || actions.start_pickup}}" value="{{form.remark}}" data-field="remark" maxlength="500" bindinput="edit" placeholder="填写包装、运输要求或实际交接情况"/><view wx:else>{{root.remark}}</view></view>
     <view wx:if="{{view==='receipt' && actions.confirm}}" class="panel"><view class="heading">核验说明</view>请核对实物的数量和外观。实际收到后可提前确认。</view>
     <view wx:if="{{canRecordPickup && (view==='returnCheck' || view==='shipment')}}" class="panel">
-      <view class="heading">实际从买家处接走</view><text>交接时间（北京时间）</text>
+      <view class="heading">实际从买家处接走</view><text>交接时间</text>
       <view class="pickers"><picker mode="date" value="{{form.actualDate}}" data-field="actualDate" bindchange="edit"><view class="mj-system-picker"><text>{{form.actualDate || '选择日期'}}</text></view></picker><picker mode="time" value="{{form.actualTime}}" data-field="actualTime" bindchange="edit"><view class="mj-system-picker"><text>{{form.actualTime || '选择时间'}}</text></view></picker></view>
-      <label>秒（可精确至毫秒）<input id="field-actualSeconds" adjust-position="{{false}}" always-embed maxlength="6" placeholder="00" data-field="actualSeconds" bindinput="edit"/></label>
-      <input id="field-actualBasis" adjust-position="{{false}}" always-embed data-field="actualBasis" maxlength="500" bindinput="edit" placeholder="填写交接人或签收凭据"/><label>交接时间有争议 <switch data-field="disputed" bindchange="edit"/></label>
+      <input id="field-actualBasis" adjust-position="{{false}}" always-embed data-field="actualBasis" maxlength="500" bindinput="edit" placeholder="填写交接人或签收凭据"/><label>交接时间有争议 <switch color="var(--mj-ink)" data-field="disputed" bindchange="edit"/></label>
       <button class="primary" disabled="{{busy || pending}}" bindtap="recordPickup">确认已接走</button>
     </view>
-    <view wx:if="{{view==='complete'}}" class="panel"><view class="heading">处理结果</view><view class="row"><text>核验状态</text><text>{{statusText}}</text></view><view wx:if="{{dates.closedAt}}" class="row"><text>关闭时间</text><text>{{dates.closedAt}}</text></view><view class="row"><text>押金状态</text><text>{{depositText}}</text></view><view class="row"><text>库存占用</text><text>{{root.inventoryReleased?'已释放':'尚未释放'}}</text></view><block wx:if="{{!factory}}"><button wx:for="{{root.refundIds}}" wx:key="*this" bindtap="refund" data-id="{{item}}">查看退款进度 {{index+1}} ›</button></block></view>
-    <view wx:if="{{fee && (view==='returnCheck' || view==='shipment' || view==='complete')}}" class="panel">
-      <view class="heading">归还费用 · {{fee.label}}</view>
-      <view>有效归还日 {{fee.dueDate}} · {{fee.method}} {{fee.at}}</view>
-      <view>实际逾期 {{fee.elapsed}} · 计费 {{fee.days==null?'待核实':fee.days+' 天'}}</view>
-      <view wx:if="{{fee.excludedMs}}">已核实排除 {{fee.excludedMs/1000}} 秒</view>
-      <view>{{fee.status==='effective'?'逾期租金':'预估租金'}} {{fee.rent}} · 责任扣款上限 {{fee.cap}}</view>
-      <view>核定责任扣款 {{fee.liability}}</view>
-      <view>租金：押金抵 {{fee.rentOffset}} · 应补 {{fee.rentDue}} · 已补 {{fee.rentPaid}}</view>
-      <view>责任扣款：押金抵 {{fee.liabilityOffset}} · 应补 {{fee.liabilityDue}} · 已补 {{fee.liabilityPaid}}</view>
-      <view>可用押金 {{fee.remaining}}</view><view wx:if="{{fee.reviewBasis}}">核定依据 {{fee.reviewBasis}}</view>
-      <navigator wx:if="{{fee.receivableId}}" url="/pages/{{factory?'factory':'orders'}}/disputes?kind=compensation-receivables&id={{fee.receivableId}}">查看补缴明细</navigator>
+    <view wx:if="{{fee || view==='complete'}}">
+      <view wx:if="{{view==='complete' || view==='returnCheck' || view==='shipment'}}" class="panel">
+        <view class="heading">{{fee?'归还费用 · '+fee.label:'核验结果'}}</view>
+        <view class="metric-grid">
+          <view><text>逾期计费</text><text class="{{fee.days>0?'warn':''}}">{{fee && fee.days!=null ? fee.days+' 天' : '待核定'}}</text></view>
+          <view><text>责任扣款</text><text class="{{fee.liabilityFen>0?'warn':''}}">{{fee ? fee.liability : '待核定'}}</text></view>
+          <view><text>押金状态</text><text>{{depositText}}</text></view>
+        </view>
+        <view wx:if="{{fee}}" class="row"><text>归还结论</text><text>{{fee.elapsed}}</text></view>
+        <view wx:if="{{dates.closedAt}}" class="row"><text>关闭时间</text><text class="instant">{{dates.closedAt}}</text></view>
+        <view wx:if="{{view==='complete'}}" class="row"><text>库存占用</text><text>{{root.inventoryReleased?'已释放':'尚未释放'}}</text></view>
+        <view wx:if="{{fee.reviewBasis}}" class="row"><text>核定说明</text><text>{{fee.reviewBasis}}</text></view>
+        <button wx:if="{{fee}}" class="fee-toggle" bindtap="toggleFeeDetails" aria-expanded="{{feeExpanded}}">{{feeExpanded?'收起核算明细 ▴':'展开完整核算明细 ▾'}}</button>
+        <block wx:if="{{fee && feeExpanded}}">
+          <view class="row"><text>有效归还日</text><text>{{fee.dueDate}}</text></view>
+          <view class="row"><text>{{fee.method}}</text><text class="instant">{{fee.at}}</text></view>
+          <view wx:if="{{fee.excludedMs}}" class="row"><text>已核实排除</text><text>{{fee.excludedSeconds}} 秒</text></view>
+          <view class="row" wx:for="{{fee.breakdown}}" wx:key="label"><text>{{item.label}}</text><text>{{item.value}}</text></view>
+        </block>
+        <navigator wx:if="{{fee.receivableId}}" url="/pages/{{factory?'factory':'orders'}}/disputes?kind=compensation-receivables&id={{fee.receivableId}}">查看补缴明细 ›</navigator>
+      </view>
     </view>
-
-
     <view wx:if="{{view==='history'}}" class="panel"><view class="heading">履约时间线</view><view wx:for="{{records}}" wx:key="id" class="event"><text class="bold">{{item.label}}</text><text class="muted">{{item.time}}</text></view><view wx:if="{{!records.length}}" class="muted">尚无履约事件</view><button wx:if="{{moreRecords}}" bindtap="moreRecords" disabled="{{busy}}">加载更多</button></view>
     <view class="secondary-tools">
       <button wx:if="{{canReport && view==='shipment'}}" bindtap="openIssue" disabled="{{busy || pending}}">上报使用中异常</button>
       <view wx:if="{{detail.transportNotice && (view==='receipt' || view==='shipment')}}" class="muted">{{detail.transportNotice}}</view>
-      <list-filters quiet="{{returnRefresh}}" filters="{{stageFilters}}" values="{{ {view:view} }}" disabled="{{busy}}" bindselectfilter="changeStage"/>
-      <navigator wx:if="{{(view==='returnCheck'||view==='complete') && root.id}}" url="/pages/service/index?type=return_verification&id={{root.id}}">咨询此归还核验 ›</navigator>
-      <navigator class="service-entry" wx:elif="{{id}}" url="/pages/service/index?type=rental_order&id={{id}}">咨询平台客服 ›</navigator>
+      <navigator wx:if="{{(view==='returnCheck'||view==='complete') && root.id}}" url="/pages/service/index?type=return_verification&id={{root.id}}">关联此归还核验咨询 ›</navigator>
+      <navigator class="service-entry" wx:elif="{{id}}" url="/pages/service/index?type=rental_order&id={{id}}">关联此订单咨询 ›</navigator>
     </view>
-    <view class="foot">
+    <view wx:if="{{view==='complete' && !factory && root.refundIds.length>1}}" class="panel">
+      <view class="heading">退款进度</view>
+      <button wx:for="{{root.refundIds}}" wx:key="*this" data-id="{{item}}" bindtap="refund">查看第 {{index+1}} 笔退款 ›</button>
+    </view>
+    <button wx:if="{{view!=='complete' && !(factory && view==='outbound')}}" class="direct-contact" open-type="contact">联系平台客服</button>
+    <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions foot">
+      <button wx:if="{{view==='complete' || (factory && view==='outbound')}}" open-type="contact">联系客服</button>
+      <block wx:if="{{view==='complete' && !factory}}">
+        <button wx:if="{{root.refundIds.length===1}}" class="primary" bindtap="refund" data-id="{{root.refundIds[0]}}">查看退款进度 ›</button>
+
+      </block>
       <button wx:if="{{canReport && view==='receipt'}}" bindtap="openIssue" disabled="{{busy || pending}}">上报问题</button>
       <button wx:if="{{actions.save}}" bindtap="submit" data-action="save" disabled="{{busy || pending}}">暂存</button>
-      <button wx:if="{{view==='outbound' && actions.confirm}}" class="primary" bindtap="submit" data-action="confirm" disabled="{{busy || pending}}">确认出库</button>
+      <button wx:if="{{view==='outbound' && actions.confirm}}" class="primary" bindtap="submit" data-action="confirm" disabled="{{busy || pending}}">{{factory?'确认完成出库':'确认出库'}}</button>
       <button wx:if="{{view==='receipt' && actions.confirm}}" class="primary" bindtap="submit" data-action="confirm" disabled="{{busy || pending}}">确认收货</button>
       <button wx:if="{{actions.send}}" class="primary" bindtap="submit" data-action="send" disabled="{{busy || pending}}">标记已发出</button>
       <button wx:if="{{actions.start_pickup}}" class="primary" bindtap="submit" data-action="start_pickup" disabled="{{busy || pending}}">开始取回</button>
@@ -177,12 +200,12 @@
       <button wx:if="{{factory && view==='returnCheck' && actions.create_claim}}" bindtap="createClaim" disabled="{{busy}}">发起索赔</button>
       <button wx:if="{{view==='returnCheck' && actions.confirm_no_issue}}" class="primary" bindtap="submit" data-action="confirm_no_issue" disabled="{{busy || pending}}">无异常入库</button>
       <button wx:if="{{pending}}" bindtap="recover" disabled="{{busy}}">查原操作</button>
-      <button wx:if="{{!actions.confirm && !actions.save && !actions.send && !actions.start_pickup && !actions.confirm_termination && !(view==='returnCheck' && actions.confirm_no_issue)}}" bindtap="navigationBack">返回</button>
-    </view>
+      <button wx:if="{{!(view==='complete' && !factory && root.refundIds.length===1) && !actions.confirm && !actions.save && !actions.send && !actions.start_pickup && !actions.confirm_termination && !(view==='returnCheck' && actions.confirm_no_issue)}}" bindtap="navigationBack">返回</button>
+    </view></mj-bottom-bar>
     </block>
   </block>
-  <view wx:if="{{detail && scanError}}" class="dialog-layer" catchtouchmove="keepDialog">
-    <view class="quantity-dialog" role="dialog" aria-label="扫码未通过">
+  <view wx:if="{{detail && scanError}}" class="scan-error-layer" catchtouchmove="keepDialog">
+    <view class="scan-error-box" role="alert" aria-label="扫码未通过">
       <view class="heading">{{scanError}}</view>
       <view class="muted">核对进度保持原值，请检查实物标签。</view>
       <view class="dialog-actions"><button bindtap="dismissScanError">返回核对</button><button class="primary" bindtap="scan" disabled="{{busy}}">重新扫码</button></view>
@@ -192,7 +215,12 @@
     <view class="quantity-dialog" role="dialog" aria-label="核对 B 类道具数量">
       <view class="heading">核对数量</view>
       <view class="muted">{{quantityDialog.name}} · 订单数量 {{quantityDialog.max}} 件</view>
-      <label class="subhead">已核对总数<input id="checked-quantity" adjust-position="{{false}}" always-embed type="number" value="{{quantityDialog.value}}" bindinput="editCheckedQuantity" confirm-type="done" bindconfirm="saveCheckedQuantity"/></label>
+      <label for="checked-quantity" class="subhead">已核对总数</label>
+      <view class="quantity-stepper">
+        <button data-step="-1" bindtap="stepCheckedQuantity" aria-label="减少数量" disabled="{{quantityDialog.value<=0}}">−</button>
+        <input id="checked-quantity" adjust-position="{{false}}" always-embed type="number" value="{{quantityDialog.value}}" bindinput="editCheckedQuantity" confirm-type="done" bindconfirm="saveCheckedQuantity"/>
+        <button data-step="1" bindtap="stepCheckedQuantity" aria-label="增加数量" disabled="{{quantityDialog.value>=quantityDialog.max}}">＋</button>
+      </view>
       <view class="dialog-actions"><button bindtap="closeQuantity">取消</button><button class="primary" bindtap="saveCheckedQuantity">确认数量</button></view>
     </view>
   </view>

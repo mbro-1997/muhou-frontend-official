@@ -14,8 +14,13 @@ async function renderMini(browser,name,data,button,out) {
   const tools=process.env.MJ_WX_COMPILER_DIR || '/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec';
   const type=name.split('/')[1];
   const runtime=vm.createContext({window:{},console});
-  vm.runInContext(execFileSync(path.join(tools,'wcc'),['pages/'+name+'.wxml','templates/'+type+'.wxml'],{cwd:root,encoding:'utf8'}),runtime);
-  const css=execFileSync(path.join(tools,'wcsc'),['pages/'+name+'.wxss','styles/trading.wxss',...(type==='fulfillment'?['templates/fulfillment.wxss']:[])],{cwd:root,encoding:'utf8'});
+  const templates=['pages/'+name+'.wxml','templates/'+type+'.wxml'];
+  templates.push('templates/display.wxs');
+  if(type!=='fulfillment')templates.push('templates/renter-trade.wxml');
+  vm.runInContext(execFileSync(path.join(tools,'wcc'),templates,{cwd:root,encoding:'utf8'}),runtime);
+  const styles=['pages/'+name+'.wxss','styles/surfaces.wxss','styles/trading.wxss',
+    type==='fulfillment'?'templates/fulfillment.wxss':'styles/renter-trade.wxss'];
+  const css=execFileSync(path.join(tools,'wcsc'),styles,{cwd:root,encoding:'utf8'});
   const tree=runtime.$gwx('pages/'+name+'.wxml')(data);
   const screen=await browser.newPage({viewport:{width:390,height:844}});
   try{
@@ -68,14 +73,16 @@ async function run({base, cookie, order, issue, token, supplier, mode, out}) {
       const pickup=mode==='overduePickup',name=pickup?'factory/fulfillment':'orders/fulfillment';
       const client=mini(name,pickup?supplier:token);
       client.page.onLoad({id:order,view:'shipment'});await client.page.onShow();
-      const at=client.page.data.context.serverTime;
-      const values=pickup?{actualDate:at.slice(0,10),actualTime:at.slice(11,16),actualSeconds:at.slice(17,23),actualBasis:'司机交接签字'}:
-        {handoverMethod:'self_delivery',date:at.slice(0,10),time:at.slice(11,16),seconds:at.slice(17,23),remark:'买家实际开始送回'};
+      const serverTime=Date.parse(client.page.data.context.serverTime);
+      const minute=new Date(serverTime+8*3600000).toISOString().slice(0,16);
+      const date=minute.slice(0,10),time=minute.slice(11);
+      const values=pickup?{actualDate:date,actualTime:time,actualBasis:'司机交接签字'}:
+        {handoverMethod:'self_delivery',date,time,remark:'买家实际开始送回'};
       for(const [field,value] of Object.entries(values))client.page.edit({currentTarget:{dataset:{field}},detail:{value}});
       if(pickup){
         assert.ok(client.page.data.canRecordPickup);await client.page.recordPickup();
       }else await client.page.submit({currentTarget:{dataset:{action:'send'}}});
-      assert.equal(client.page.data.fee?.handoverAt,at,client.page.data.message);
+      assert.equal(Date.parse(client.page.data.fee?.handoverAt),Date.parse(minute+':00+08:00'),client.page.data.message);
       assert.equal(client.page.data.fee.handoverMethod,pickup?'factory_pickup':'self_delivery');
       client.page.onUnload();console.log('逾期租金小程序交接 '+mode+' passed');return;
     }

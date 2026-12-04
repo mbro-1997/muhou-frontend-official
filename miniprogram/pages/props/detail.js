@@ -35,7 +35,7 @@ require("../../session/page")({
       try {
         const summary = await api.request("me/factory-props/" + sku.id + (isA ? "/instance-summary" : "/stock"));
         if (round === this.loadRound) this.setData({ counts: Object.entries(isA ? instanceCounts : stockCounts)
-          .map(([key, label]) => ({ label, value: summary[key] == null ? "—" : summary[key] })) });
+          .map(([key, label]) => ({ label, warning: ["repairing", "lost", "scrapped", "lostQuantity", "scrappedQuantity"].includes(key), value: summary[key] == null ? "—" : summary[key] })) });
       } catch (e) {
         if (round === this.loadRound) this.setData({ inventoryError: e.message });
       }

@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
+import { useConfirmation } from "../../plugins/modal";
+import DeskConfirmation from "../../components/DeskConfirmation.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import DeskPanel from "../../components/DeskPanel.vue";
-import "./trading.css";
 import { ref, reactive, computed, onMounted } from "vue";
-import { ElMessageBox } from "element-plus";
+
 import { api, ApiError } from "../../api/http";
 import { me } from "../../session/state";
 import { useSessionView } from "../../session/view";
@@ -59,6 +62,8 @@ const savedForm = ref(""),
   latestVersion = ref<number | null>(null);
 const vehicleForm = reactive({ ...vehicleBlank }),
   ruleForm = reactive({ ...ruleBlank });
+// 编辑框提交十进制元字符串，保留小数精度且不加千分位。
+const editableYuan = (fen: number) => (fen / 100).toFixed(2);
 const feeForm = reactive({ highway: "", parking: "", handling: "", waiting: "" });
 const vehicleFields: Array<{ key: keyof typeof vehicleBlank; label: string }> = [
   { key: "tierCode", label: "车型编码" },
@@ -133,10 +138,7 @@ async function readLatestVersion() {
 async function confirmLatestVersion() {
   if (latestVersion.value === null || readOnly.value) return;
   try {
-    await ElMessageBox.confirm("服务器已有新版本。确认保留当前输入，并以最新版本再次保存？", "版本冲突", {
-      confirmButtonText: "确认保留",
-      cancelButtonText: "取消",
-    });
+    await confirm("服务器已有新版本。确认保留当前输入，并以最新版本再次保存？", "版本冲突", "确认保留");
     version.value = latestVersion.value;
     latestVersion.value = null;
   } catch {
@@ -239,15 +241,15 @@ async function open(key = "") {
         distanceMinMeter: String(row.distanceMinMeter),
         distanceMaxMeter: row.distanceMaxMeter === null ? "" : String(row.distanceMaxMeter),
         includedDistanceMeter: String(row.includedDistanceMeter),
-        guideMinFen: money(row.guideMinFen),
-        guideMaxFen: money(row.guideMaxFen),
-        ownVehicleSettleFen: money(row.ownVehicleSettleFen),
-        extraKmFen: row.extraKmFen === null ? "" : money(row.extraKmFen),
+        guideMinFen: editableYuan(row.guideMinFen),
+        guideMaxFen: editableYuan(row.guideMaxFen),
+        ownVehicleSettleFen: editableYuan(row.ownVehicleSettleFen),
+        extraKmFen: row.extraKmFen === null ? "" : editableYuan(row.extraKmFen),
         effectiveAt: localTime(row.effectiveAt),
         expireAt: localTime(row.expireAt),
       });
       for (const fee of row.extraFees)
-        if (fee.type in feeForm) feeForm[fee.type as keyof typeof feeForm] = money(fee.maxAmountFen);
+        if (fee.type in feeForm) feeForm[fee.type as keyof typeof feeForm] = editableYuan(fee.maxAmountFen);
     }
     savedForm.value = formSnapshot();
     latestVersion.value = null;
@@ -345,12 +347,11 @@ async function transition(action: "publish" | "end") {
       action === "publish"
         ? { expectedVersion: version.value }
         : { expectedVersion: version.value, expireAt: at(endAt.value) };
-    await ElMessageBox.confirm(
+    await confirm(
       action === "publish"
         ? "发布后不能修改金额和范围，确认发布当前规则？"
         : "确认按填写时间结束原规则？历史订单保持原快照。",
-      "确认运价变更",
-      { confirmButtonText: "确认", cancelButtonText: "取消" }
+      "确认运价变更", "确认"
     );
     if (!view.current(owner)) return;
     busy.value = true;
@@ -405,6 +406,7 @@ function resetFilters() {
   status.value = "";
   return load(true);
 }
+const { confirm, finish, question } = useConfirmation();
 </script>
 <template>
   <section class="trade-admin">
@@ -415,10 +417,10 @@ function resetFilters() {
     <div v-if="!permitted" class="notice">当前账号无运输配置权限。</div>
     <template v-else>
       <div class="toolbar">
-        <el-button :disabled="busy || editing" @click="changeTab('vehicles')">车型档位</el-button>
-        <el-button :disabled="busy || editing" @click="changeTab('rules')">运价规则</el-button>
+        <div class="desk-segments" aria-label="运输配置"><el-button :aria-pressed="tab === 'vehicles'" :disabled="busy || editing" @click="changeTab('vehicles')">车型档位</el-button>
+        <el-button :disabled="busy || editing"  :aria-pressed="tab === 'rules'" @click="changeTab('rules')">运价规则</el-button></div>
         <el-button v-if="editing" @click="back" :disabled="busy">返回列表</el-button>
-        <el-button v-else class="primary" @click="open()" :disabled="busy" type="primary">
+        <el-button v-else class="desk-primary" @click="open()" :disabled="busy" type="primary">
           {{ tab === "vehicles" ? "新增车型" : "新增规则" }}
         </el-button>
       </div>
@@ -466,45 +468,47 @@ function resetFilters() {
             </el-form-item>
           </DeskFilters>
           <div class="panel">
-            <DeskTable
+            <DeskTable :action-width="104"
               v-if="tab === 'vehicles'"
               :data="vehicles"
               :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无配置，请按实际运营条件新增。'">
-              <el-table-column label="编码" min-width="94" prop="tierCode" />
+              <el-table-column label="编码" min-width="94">
+                <template #default="{ row }"><DeskCode :value="row.tierCode" /></template>
+              </el-table-column>
               <el-table-column label="名称" min-width="94" prop="tierName" />
               <el-table-column label="长宽高 mm" min-width="94">
                 <template #default="{ row }">
                   {{ row.cargoLengthMm }} × {{ row.cargoWidthMm }} × {{ row.cargoHeightMm }}
                 </template>
               </el-table-column>
-              <el-table-column label="有效容积 cm³" min-width="94" prop="effectiveVolumeCm3" />
-              <el-table-column label="安全载重 g" min-width="94" prop="safePayloadGram" />
+              <el-table-column align="right" label="有效容积 cm³" min-width="94" prop="effectiveVolumeCm3" />
+              <el-table-column align="right" label="安全载重 g" min-width="94" prop="safePayloadGram" />
               <el-table-column label="匹配顺序" min-width="94" prop="sortNo" />
               <el-table-column label="状态" min-width="94">
-                <template #default="{ row }">{{ labels[row.status] }}</template>
+                <template #default="{ row }"><StatusTag :code="row.status" :label="labels[row.status]" /></template>
               </el-table-column>
-              <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-                <template #default="{ row }">
-                  <el-button @click="open(row.id)" :disabled="busy" size="small" link class="desk-row-link">
-                    编辑
-                  </el-button>
-                </template>
-              </el-table-column>
+              <template #actions="{ row }">
+                <el-button @click="open(row.id)" :disabled="busy" size="small" link class="desk-row-link">
+                  编辑
+                </el-button>
+              </template>
             </DeskTable>
-            <DeskTable
+            <DeskTable :action-width="104"
               v-else
               :data="rules"
               :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无配置，请按实际运营条件新增。'">
               <el-table-column label="版号" min-width="94" prop="ruleVersion" />
               <el-table-column label="城市" min-width="94" prop="cityCode" />
-              <el-table-column label="车型 ID" min-width="138" prop="vehicleTierId" />
+              <el-table-column label="车型 ID" min-width="138">
+                <template #default="{ row }"><DeskCode :value="row.vehicleTierId" /></template>
+              </el-table-column>
               <el-table-column label="距离段 m" min-width="94">
                 <template #default="{ row }">
                   [{{ row.distanceMinMeter }}, {{ row.distanceMaxMeter ?? "不限" }})
                 </template>
               </el-table-column>
               <el-table-column label="包含 m" min-width="94" prop="includedDistanceMeter" />
-              <el-table-column label="指导价 元" min-width="94">
+              <el-table-column align="right" label="指导价 元" min-width="94">
                 <template #default="{ row }">
                   {{ money(row.guideMinFen) }}—{{ money(row.guideMaxFen) }}
                 </template>
@@ -518,15 +522,13 @@ function resetFilters() {
                 <template #default="{ row }">{{ time(row.effectiveAt) }} · {{ time(row.expireAt) }}</template>
               </el-table-column>
               <el-table-column label="状态" min-width="94">
-                <template #default="{ row }">{{ labels[row.status] }}</template>
+                <template #default="{ row }"><StatusTag :code="row.status" :label="labels[row.status]" /></template>
               </el-table-column>
-              <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-                <template #default="{ row }">
-                  <el-button @click="open(row.id)" :disabled="busy" size="small" link class="desk-row-link">
-                    详情 / 编辑
-                  </el-button>
-                </template>
-              </el-table-column>
+              <template #actions="{ row }">
+                <el-button @click="open(row.id)" :disabled="busy" size="small" link class="desk-row-link">
+                  详情 / 编辑
+                </el-button>
+              </template>
             </DeskTable>
           </div>
           <DeskPager :page="page" :total="total" :busy="busy" @turn="paginate" />
@@ -629,4 +631,5 @@ function resetFilters() {
       </form>
     </template>
   </section>
+  <DeskConfirmation :question="question" @finish="finish" />
 </template>

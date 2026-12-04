@@ -1,13 +1,12 @@
 <script setup lang="ts">
+import ImagePreview from "../../components/ImagePreview.vue";
 import { ref, watch } from "vue";
-import { ElImage } from "element-plus";
-import "element-plus/es/components/image/style/css";
 import type { ImageLocator, ImageView } from "../../api/prop-types";
 import { viewPropMaterial } from "../../api/props";
 import { requestErrorText } from "../../api/http";
 import { useSessionView } from "../../session/view";
 
-const props = defineProps<{ locator: ImageLocator; alt: string }>();
+const props = defineProps<{ locator: ImageLocator; alt: string; preview?: boolean }>();
 const image = ref<ImageView | null>(null);
 const error = ref("");
 const session = useSessionView(() => { image.value = null; });
@@ -35,7 +34,6 @@ function imageFailed() {
 watch(() => props.locator, () => { renewed = false; void load(); }, { immediate: true });
 </script>
 <template>
-  <ElImage v-if="image && !error" :src="image.url" :alt="alt" fit="contain"
-    referrerpolicy="no-referrer" @error="imageFailed" />
+  <ImagePreview v-if="image && !error" :class="{ 'asset-thumbnail': !preview }" :preview="!!preview" :urls="[image.url]" :alt="alt" @error="imageFailed" />
   <span v-else role="status">{{ error || "正在取图…" }}</span>
 </template>

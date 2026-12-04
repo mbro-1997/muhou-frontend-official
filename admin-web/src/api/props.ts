@@ -66,20 +66,7 @@ export const names: Record<string, string> = {
   down: "下架",
   create: "新增上架",
 };
-export const money = (n: number) => (n / 100).toFixed(2);
-export const time = (s: string | null) =>
-  s
-    ? new Intl.DateTimeFormat("zh-CN", {
-        timeZone: "Asia/Shanghai",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      }).format(new Date(s))
-    : "—";
+export { formatYuan as money, formatDateTime as time } from "../utils/format";
 export const query = (
   v: Record<string, string | number | string[] | undefined>,
 ) =>

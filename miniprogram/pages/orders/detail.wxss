@@ -1,2 +1,22 @@
 @import "../../styles/trading.wxss";
 @import "../../styles/surfaces.wxss";
+
+@import "../../styles/renter-trade.wxss";
+
+.trade .service-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.trade .service-grid button { flex-direction:column; align-items:stretch; justify-content:flex-start; width: 100%; min-width: 0; text-align: left; white-space: nowrap; padding: 10px; border-radius: 12px; background: var(--mj-soft); font-size: 14px; }
+.service-grid button text { display: block; color: var(--mj-muted); font-size: 11px; font-weight: 500; }
+.foot-report { flex: 1; text-align: center; font-size: 13px; }
+
+.trade .result-hero .badge { white-space: normal; word-break: break-all; max-width: 44%; }
+.trade button.history-link { width: auto; margin: 10px 0 0 auto; border-radius: 999px; font-size: 12px; color: var(--mj-success-ink); }
+.evaluate-order { flex: 1.5; padding: 12px; background: var(--mj-brand); border-radius: 999px; font-weight: 700; text-align: center; }
+.trade .service-grid button:first-child { color: var(--mj-success-ink); background: var(--mj-success-bg); }
+
+.trade .result-hero { margin: -16px calc(0px - var(--mj-edge)) 14px; padding: 14px 16px 26px; border-radius: 0 0 22px 22px; background: linear-gradient(180deg,var(--mj-ink),var(--mj-hero-end)); }
+.result-hero .heading { color: var(--mj-brand); }
+@media (max-width: 350px) { .trade .result-hero { margin-left: -12px; margin-right: -12px; } }
+
+.trade { padding-bottom:var(--mj-space-3); }
+.order-actions { width:100%; display:flex; align-items:center; gap:var(--mj-space-2); }
+.order-actions button { flex:1; min-width:0; min-height:var(--mj-tap); padding:8px 12px; border-radius:var(--mj-pill-radius); line-height:1.35; font-weight:650; }

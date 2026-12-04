@@ -1,1 +1,13 @@
 @import "common.wxss";
+.gate-card { background: var(--mj-paper); border: 1px solid var(--mj-line); border-radius: 18px; padding: 24px 18px 20px; text-align: center; box-shadow: 0 4px 16px var(--mj-shadow-soft); }
+.gate-ico { width: 58px; height: 58px; border-radius: 18px; margin: 0 auto 14px; background: var(--mj-ink); color: var(--mj-brand); font-size: 24px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 8px 18px var(--mj-shadow); }
+.gate-pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--mj-success-bg); color: var(--mj-success-ink); margin-bottom: 10px; }
+.gate-desc { margin-top: 8px; font-size: 13px; color: var(--mj-muted); line-height: 1.65; }
+.gate-tip { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--mj-soft); font-size: 12px; color: var(--mj-muted); text-align: left; line-height: 1.55; }
+.gate-actions { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gate-actions button.primary { width: 100%; height: 44px; border-radius: 999px; border: 0; background: var(--mj-brand); color: var(--mj-ink); font-size: 14px; font-weight: 800; }
+.btn-row button { height: 42px; border-radius: 999px; border: 1px solid var(--mj-line); background: var(--mj-paper); color: var(--mj-ink); font-size: 13px; font-weight: 700; }
+.gate-title { font-size: 20px; font-weight: 800; color: var(--mj-ink); }
+
+.btn-row button:only-child { grid-column:1 / -1; }

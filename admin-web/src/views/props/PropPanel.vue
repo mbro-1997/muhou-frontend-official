@@ -1,10 +1,17 @@
 <script setup lang="ts">
+import DeskConfirmation from "../../components/DeskConfirmation.vue";
+import DeskDialog from "../../components/DeskDialog.vue";
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
 import { ref, computed, nextTick, onMounted, onUnmounted } from "vue";
 import MetricStrip from "../../components/MetricStrip.vue";
-import { ElMessageBox, ElDialog, ElUpload,  type UploadUserFile } from "element-plus";
+import { restorePageScroll } from "../../layouts/detail-scroll";
+import { useConfirmation } from "../../plugins/modal";
+import { formatDateTime } from "../../utils/format";
+import { ElUpload,  type UploadUserFile } from "element-plus";
 import "element-plus/es/components/upload/style/css";
 import { api, refreshCsrf, isStale, errorText, ApiError } from "../../api/http";
 import { me } from "../../session/state";
@@ -41,6 +48,7 @@ import AssetDetail from "./AssetDetail.vue";
 
 import Fields from "./PropFields.vue";
 import DateRangeFields from "./DateRangeFields.vue";
+const { question, confirm, finish } = useConfirmation();
 const props = defineProps<{ kind: "reviews" | "assets" | "qr-exceptions" }>();
 const config = computed(
   () =>
@@ -62,8 +70,7 @@ const config = computed(
       },
     }[props.kind])
 );
-const names = { ...commands.names, all: "全部" } as Record<string, string>,
-  time = commands.time;
+const names = { ...commands.names, all: "全部" } as Record<string, string>;
 const label = (s: string) => (s === "cancelled" && props.kind === "qr-exceptions" ? "已取消" : names[s] || s);
 const allow = (domain: string, action: string) =>
   me.value?.permissions.includes("admin:" + domain + ":read") &&
@@ -157,6 +164,8 @@ let detailSequence = 0,
 let poll: ReturnType<typeof setTimeout> | undefined,
   rounds = 0;
 const clear = () => {
+  finish(false);
+  resetQrForm();
   detailSequence++;
   qrSequence++;
   asset.value = null;
@@ -269,8 +278,8 @@ async function backToList() {
   clear();
   busy.value = false;
   message.value = "";
-  await nextTick();
-  scrollArea()?.scrollTo(0, listScroll);
+  const batch = detailSequence;
+  await restorePageScroll(scrollArea(), listScroll, () => batch === detailSequence);
 }
 async function open(row: OwnedSku | ReviewRow | QrException) {
   if (!current.value) listScroll = scrollArea()?.scrollTop || 0;
@@ -422,8 +431,8 @@ async function closeRent() {
   reservationOverview.value = false;
   rentLoading.value = false;
   message.value = "";
-  await nextTick();
-  scrollArea()?.scrollTo(0, originScroll);
+  const batch = rentSequence;
+  await restorePageScroll(scrollArea(), originScroll, () => batch === rentSequence);
 }
 async function predict() {
   if (!rentSku.value) return;
@@ -467,10 +476,11 @@ async function decide(approve: boolean) {
     (approve ? "approve" : "reject");
   const body = { expectedVersion: target.version, reason: reason.value.trim() };
   try {
-    await ElMessageBox.confirm(
+    await confirm(
       approve ? "确认批准当前申请？业务状态将按本次申请生效。" : "确认驳回当前申请？原业务状态不会改变。",
       approve ? "审核通过" : "驳回申请",
-      { confirmButtonText: "确认", cancelButtonText: "取消" }
+      approve ? "确认通过" : "确认驳回",
+      approve ? "primary" : "danger"
     );
     if (!active()) return;
     busy.value = true;
@@ -575,10 +585,7 @@ async function registerException() {
     const selectedFiles = files.value.flatMap((file) => (file.raw ? [file.raw] : [])),
       type = exceptionType.value,
       text = description.value.trim();
-    await ElMessageBox.confirm("登记后等待审核。审核通过后停用原码，新码需另行申请。", "确认登记二维码异常", {
-      confirmButtonText: "确认",
-      cancelButtonText: "取消",
-    });
+    await confirm("登记后等待审核。审核通过后停用原码，新码需另行申请。", "确认登记二维码异常");
     if (!active()) return;
     busy.value = true;
     const ids = await commands.upload(selectedFiles);
@@ -595,6 +602,7 @@ async function registerException() {
     )) as CommandResult;
     if (!active()) return;
     qrDialog.value = null;
+    resetQrForm();
     const result = await api<QrException>("/api/admin/prop-qr-exceptions/" + r.targetId);
     if (!active()) return;
     exception.value = result;
@@ -619,15 +627,13 @@ async function issue() {
     reason: reason.value.trim(),
   };
   try {
-    await ElMessageBox.confirm("生成新码仍对应当前目标，旧码保留，实物数量与状态不变。", "确认独立发码", {
-      confirmButtonText: "确认",
-      cancelButtonText: "取消",
-    });
+    await confirm("生成新码仍对应当前目标，旧码保留，实物数量与状态不变。", "确认独立发码");
     if (!active()) return;
     busy.value = true;
     const r = (await commands.command("/api/admin/prop-qr/issue", body, "issue_qr")) as CommandResult;
     if (!active()) return;
     qrDialog.value = null;
+    resetQrForm();
     busy.value = false;
     await refreshSelected();
     if (active()) {
@@ -696,7 +702,14 @@ function clearQrPreview() {
   clearTimeout(poll);
   qr.value = null;
 }
+function resetQrForm() {
+  exceptionType.value = "";
+  description.value = "";
+  reason.value = "";
+  files.value = [];
+}
 function closeQrDialog() {
+  resetQrForm();
   qrDialog.value = null;
   if (asset.value) clearQrPreview();
 }
@@ -814,7 +827,7 @@ onMounted(async () => {
       v-if="kind === 'qr-exceptions' && exceptionCounts && !current && !busy && !message"
       :items="[
         { label: '待处理', value: exceptionCounts.reported },
-        { label: '疑似泄露', value: exceptionCounts.suspectedLeak },
+        { label: '疑似泄露', risk: true, value: exceptionCounts.suspectedLeak },
         { label: '今日已处理', value: exceptionCounts.resolvedToday },
         { label: '今日已取消', value: exceptionCounts.cancelledToday },
       ]" />
@@ -945,17 +958,17 @@ onMounted(async () => {
         </el-form-item>
       </DeskFilters>
       <div class="table-scroll">
-        <DeskTable
+        <DeskTable :action-width="104"
           :data="rows.filter((r) => 'qrCode' in r)"
           :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无符合条件的记录'">
           <el-table-column label="异常编号" min-width="138">
-            <template #default="{ row: r }">{{ r.exceptionNo }}</template>
+            <template #default="{ row: r }"><DeskCode :value="r.exceptionNo" /></template>
           </el-table-column>
           <el-table-column label="二维码" min-width="94">
-            <template #default="{ row: r }">{{ r.qrCode }}</template>
+            <template #default="{ row: r }"><DeskCode :value="r.qrCode" /></template>
           </el-table-column>
           <el-table-column label="绑定对象" min-width="94">
-            <template #default="{ row: r }">{{ r.propName }} · {{ r.snCode || r.skuCode }}</template>
+            <template #default="{ row: r }">{{ r.propName }} · <DeskCode :value="r.snCode || r.skuCode" /></template>
           </el-table-column>
           <el-table-column label="工厂" min-width="94">
             <template #default="{ row: r }">{{ r.factoryName }}</template>
@@ -964,23 +977,19 @@ onMounted(async () => {
             <template #default="{ row: r }">{{ label(r.exceptionType) }}</template>
           </el-table-column>
           <el-table-column label="登记时间" min-width="138">
-            <template #default="{ row: r }">{{ time(r.createdAt) }}</template>
+            <template #default="{ row: r }">{{ formatDateTime(r.createdAt) }}</template>
           </el-table-column>
           <el-table-column label="处理时间" min-width="138">
-            <template #default="{ row: r }">{{ time(r.resolvedAt) || "—" }}</template>
+            <template #default="{ row: r }">{{ formatDateTime(r.resolvedAt) }}</template>
           </el-table-column>
           <el-table-column label="异常状态" min-width="94">
             <template #default="{ row: r }">
-              <span class="desk-status">
-                {{ label(r.exceptionStatus === "cancelled" ? "qr_cancelled" : r.exceptionStatus) }}
-              </span>
+              <StatusTag :code="r.exceptionStatus" :label="label(r.exceptionStatus === 'cancelled' ? 'qr_cancelled' : r.exceptionStatus)" />
             </template>
           </el-table-column>
-          <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-            <template #default="{ row: r }">
-              <el-button @click="open(r)" size="small" link class="desk-row-link">详情</el-button>
-            </template>
-          </el-table-column>
+          <template #actions="{ row: r }">
+            <el-button @click="open(r)" size="small" link class="desk-row-link">详情</el-button>
+          </template>
         </DeskTable>
       </div>
 
@@ -1007,19 +1016,13 @@ onMounted(async () => {
                 exception?.exceptionNo
               }}
             </b>
-            <span class="badge">
-              {{
-                review
-                  ? names[review.auditStatus]
-                  : names[
-                      exception!.exceptionStatus === "cancelled" ? "qr_cancelled" : exception!.exceptionStatus
-                    ]
-              }}
-            </span>
+            <StatusTag v-if="review" :code="review.auditStatus" :label="names[review.auditStatus]" />
+            <StatusTag v-else-if="exception" :code="exception.exceptionStatus"
+              :label="label(exception.exceptionStatus === 'cancelled' ? 'qr_cancelled' : exception.exceptionStatus)" />
           </div>
           <template v-if="review">
             <div class="review-summary">
-              <strong>{{ review.id }}</strong>
+              <strong><DeskCode :value="review.id" /></strong>
               <p>
                 {{ review.propName }} · {{ review.assetType === "A_ASSET" ? "A 类资产型" : "B 类数量型" }} ·
                 {{ review.factoryName }}
@@ -1036,7 +1039,7 @@ onMounted(async () => {
             <dl class="desk-facts">
               <div>
                 <dt>道具 / SKU</dt>
-                <dd>{{ review.propName }} · {{ review.skuCode }}</dd>
+                <dd>{{ review.propName }} · <DeskCode :value="review.skuCode" /></dd>
               </div>
               <div>
                 <dt>申请工厂</dt>
@@ -1050,7 +1053,7 @@ onMounted(async () => {
               </div>
               <div>
                 <dt>提交人 / 时间</dt>
-                <dd>{{ review.applicantName }} · {{ time(review.submittedAt) }}</dd>
+                <dd>{{ review.applicantName }} · {{ formatDateTime(review.submittedAt) }}</dd>
               </div>
               <div>
                 <dt>申请说明</dt>
@@ -1058,11 +1061,11 @@ onMounted(async () => {
               </div>
               <div>
                 <dt>审核状态</dt>
-                <dd>{{ names[review.auditStatus] }}</dd>
+                <dd><StatusTag :code="review.auditStatus" :label="names[review.auditStatus]" /></dd>
               </div>
               <div>
                 <dt>当前 SKU 状态 / 版本</dt>
-                <dd>{{ names[review.currentSkuStatus] }} · {{ review.currentSkuVersion }}</dd>
+                <dd><StatusTag :code="review.currentSkuStatus" :label="names[review.currentSkuStatus]" /> · {{ review.currentSkuVersion }}</dd>
               </div>
               <div>
                 <dt>处理意见</dt>
@@ -1070,12 +1073,12 @@ onMounted(async () => {
               </div>
               <div>
                 <dt>处理时间</dt>
-                <dd>{{ time(review.reviewedAt) }}</dd>
+                <dd>{{ formatDateTime(review.reviewedAt) }}</dd>
               </div>
             </dl>
             <template v-if="review.sourceType === 'sku_audit'">
               <p>
-                申请动作：{{ names[review.actionType] || review.actionType }} · 初始数量
+                申请动作：{{ names[review.actionType] || "其他申请" }} · 初始数量
                 {{ review.initialQuantity ?? "不适用" }}
               </p>
               <p>
@@ -1091,8 +1094,8 @@ onMounted(async () => {
               <details @toggle="currentOpen = ($event.currentTarget as HTMLDetailsElement).open">
                 <summary>当前资料</summary>
                 <p>
-                  {{ names[review.currentFillStatus] || review.currentFillStatus }}
-                  · 更新于 {{ time(review.currentUpdatedAt) }}
+                  <StatusTag :code="review.currentFillStatus" :label="names[review.currentFillStatus]" />
+                  · 更新于 {{ formatDateTime(review.currentUpdatedAt) }}
                 </p>
                 <Fields v-if="currentOpen" grid :can-view-images="!!allow('prop-review', 'sensitive')" :fields="review.current" :options="options" @view="image" />
               </details>
@@ -1106,14 +1109,14 @@ onMounted(async () => {
                 <DeskTable :data="review.items" empty-text="暂无记录">
                   <el-table-column label="SN" min-width="94" prop="snCodeSnapshot" />
                   <el-table-column label="提交时状态" min-width="94">
-                    <template #default="{ row: i }">{{ names[i.beforeStatus] }}</template>
+                    <template #default="{ row: i }"><StatusTag :code="i.beforeStatus" :label="names[i.beforeStatus]" /></template>
                   </el-table-column>
                   <el-table-column label="目标状态" min-width="94">
-                    <template #default="{ row: i }">{{ names[i.targetStatus] }}</template>
+                    <template #default="{ row: i }"><StatusTag :code="i.targetStatus" :label="names[i.targetStatus]" /></template>
                   </el-table-column>
                   <el-table-column label="当前状态 / 时间 / 备注" min-width="138">
                     <template #default="{ row: i }">
-                      {{ names[i.currentStatus] }} · {{ time(i.currentStatusChangedAt) }} ·
+                      <StatusTag :code="i.currentStatus" :label="names[i.currentStatus]" /> · {{ formatDateTime(i.currentStatusChangedAt) }} ·
                       {{ i.currentStatusRemark || "—" }}
                     </template>
                   </el-table-column>
@@ -1147,38 +1150,38 @@ onMounted(async () => {
             <dl class="facts">
               <dt>异常类型</dt>
               <dd>
-                {{ names[exception.exceptionType] || exception.exceptionType }}
+                {{ names[exception.exceptionType] || "其他异常" }}
               </dd>
               <dt>所属工厂 / SKU</dt>
               <dd>
                 {{ exception.factoryName }}
                 <br />
                 {{ exception.propName }} ·
-                {{ exception.skuCode }}
+                <DeskCode :value="exception.skuCode" />
               </dd>
               <dt>原码 / SN</dt>
               <dd>
-                {{ exception.qrCode }}
+                <DeskCode :value="exception.qrCode" />
                 <br />
-                {{ exception.snCode || "B 类 SKU" }}
+                <DeskCode :value="exception.snCode || 'B 类 SKU'" />
               </dd>
               <dt>异常说明</dt>
               <dd>{{ exception.description }}</dd>
               <dt>登记人</dt>
-              <dd>{{ exception.reportedByUserId || "历史记录未保存" }}</dd>
+              <dd><DeskCode :value="exception.reportedByUserId || '历史记录未保存'" /></dd>
               <dt>登记时间</dt>
-              <dd>{{ time(exception.createdAt) }}</dd>
+              <dd>{{ formatDateTime(exception.createdAt) }}</dd>
               <dt>处理人 / 方式</dt>
               <dd>
-                {{ exception.resolvedByAdminUserId || "—" }} /
+                <DeskCode :value="exception.resolvedByAdminUserId || '—'" /> /
                 {{ names[exception.resolutionType || ""] || "—" }}
               </dd>
               <dt>替代码记录</dt>
-              <dd>{{ exception.replacementQrId || "无" }}</dd>
+              <dd><DeskCode :value="exception.replacementQrId || '无'" /></dd>
               <dt>处理原因</dt>
               <dd>{{ exception.resolutionReason || "尚未处理" }}</dd>
               <dt>处理时间</dt>
-              <dd>{{ time(exception.resolvedAt) }}</dd>
+              <dd>{{ formatDateTime(exception.resolvedAt) }}</dd>
             </dl>
             <el-button v-if="qr" @click="clearQrPreview">收起原码状态</el-button>
             <el-button v-else @click="loadQr(exception.originalQrId)">查看原码状态</el-button>
@@ -1188,7 +1191,7 @@ onMounted(async () => {
         <aside class="panel" :id="review ? 'review-handling' : undefined">
           <h3>{{ asset ? "查看说明" : "审核处理" }}</h3>
           <p v-if="review && (!allow('prop-review', 'review') || (!review.canApprove && !review.canReject))">
-            当前申请只读 · {{ names[review.auditStatus] }}
+            当前申请只读 · <StatusTag :code="review.auditStatus" :label="names[review.auditStatus]" />
           </p>
           <template v-else-if="review || exception">
             <div v-if="review?.approvalBlockReason" class="notice error">
@@ -1200,12 +1203,13 @@ onMounted(async () => {
             </label>
             <div class="actions">
               <el-button
+                type="danger"
                 :disabled="busy || pending || !(review?.canReject || exception?.canReject)"
                 @click="decide(false)">
                 驳回
               </el-button>
               <el-button
-                class="dark"
+                type="primary"
                 :disabled="busy || pending || !(review?.canApprove || exception?.canApprove)"
                 @click="decide(true)">
                 审核通过
@@ -1229,7 +1233,7 @@ onMounted(async () => {
     <section v-if="reservationOverview" class="asset-panel">
       <div class="asset-panel-head">
         <b>已登记租期</b>
-        <span v-if="rentSku">{{ rentSku.fields.propName }} · {{ rentSku.skuCode }}</span>
+        <span v-if="rentSku">{{ rentSku.fields.propName }} · <DeskCode :value="rentSku.skuCode" /></span>
       </div>
       <el-form
         class="asset-query-inline"
@@ -1251,7 +1255,7 @@ onMounted(async () => {
             v-model="reservationStatus"
             clearable
             placeholder="全部"
-            popper-class="asset-select-menu">
+            popper-class="desk-select-menu">
             <el-option
               v-for="s in [
                 'held',
@@ -1290,11 +1294,10 @@ onMounted(async () => {
       :action="qrDialog === 'pick-register' ? 'register' : 'issue'"
       :sn="sn" :sn-page="snPage" :busy="busy"
       @close="closeQrDialog" @select="selectAssetQr" @turn="changeDetailPage('sn', $event)" />
-    <ElDialog
+    <DeskDialog mode="view"
       v-if="asset && qrDialog === 'label'"
       :model-value="true"
       title="道具标签"
-      class="asset-dialog"
       width="min(620px, 94vw)"
       align-center
       append-to-body
@@ -1307,22 +1310,20 @@ onMounted(async () => {
         @issue="openQrForm('issue')"
         @refresh="loadQr(qr.id)"
         @retry="retryImage" />
-    </ElDialog>
-    <ElDialog
+    </DeskDialog>
+    <DeskDialog mode="view"
       :model-value="!!picture"
       title="授权原图"
-      class="asset-dialog"
       width="min(800px, 94vw)"
       align-center
       append-to-body
       @close="picture = null">
-      <PropMaterialImage v-if="picture" :locator="picture" class="asset-original" alt="授权原图" />
-    </ElDialog>
-    <ElDialog
-      v-if="qrDialog === 'register' || qrDialog === 'issue'"
+      <PropMaterialImage v-if="picture" :locator="picture" preview alt="授权原图" />
+    </DeskDialog>
+    <DeskDialog mode="edit"
+      v-if="!question && (qrDialog === 'register' || qrDialog === 'issue')"
       :title="qrDialog === 'register' ? '二维码异常登记' : '独立正常发码'"
       :model-value="true"
-      class="asset-dialog"
       width="min(540px, 94vw)"
       align-center
       append-to-body
@@ -1330,11 +1331,11 @@ onMounted(async () => {
       :close-on-press-escape="!busy"
       :close-on-click-modal="!busy"
       @close="closeQrDialog">
-      <p class="dialog-context">{{ qr?.propName }} · {{ qr?.snCode || qr?.skuCode }}</p>
+      <p class="dialog-context">{{ qr?.propName }} · <DeskCode :value="qr?.snCode || qr?.skuCode" /></p>
       <el-form label-position="top">
         <template v-if="qrDialog === 'register'">
           <el-form-item label="异常类型" required>
-            <el-select v-model="exceptionType" placeholder="请选择异常类型" popper-class="asset-select-menu">
+            <el-select v-model="exceptionType" placeholder="请选择异常类型" popper-class="desk-select-menu">
               <el-option value="suspected_leak" label="疑似泄露" />
               <el-option value="wrong_binding" label="绑定对象不符" />
               <el-option value="unreadable_untrusted" label="无法识别或可信性异常" />
@@ -1378,313 +1379,7 @@ onMounted(async () => {
           确认生成新码
         </el-button>
       </template>
-    </ElDialog>
+    </DeskDialog>
+    <DeskConfirmation :question="question" @finish="finish" />
   </section>
 </template>
-<style scoped>
-.prop-admin {
-  min-width: 0;
-}
-.prop-admin header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 20px;
-  margin-bottom: 24px;
-}
-.prop-admin h1 {
-  margin: 8px 0;
-  font-size: 26px;
-}
-.crumb,
-.muted {
-  color: #6b7280;
-  font-size: 13px;
-  line-height: 1.7;
-}
-.panel {
-  border: 1px solid #e7e8ec;
-  border-radius: 10px;
-  background: white;
-  margin: 16px 0;
-  padding: 20px;
-  min-width: 0;
-}
-.panel-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
-}
-.filters,
-.pager,
-.actions {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.filters {
-  margin: 18px 0;
-}
-.style-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  flex-basis: 100%;
-  padding: 6px 0;
-}
-.style-options label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  cursor: pointer;
-}
-.style-options input {
-  margin: 0;
-  padding: 0;
-  accent-color: #181b20;
-}
-.pager {
-  justify-content: flex-end;
-  margin-top: 20px;
-}
-button,
-select,
-input,
-textarea {
-  font: inherit;
-  border: 1px solid #d9dce1;
-  border-radius: 6px;
-  padding: 9px 12px;
-  background: white;
-}
-button {
-  cursor: pointer;
-}
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-.dark {
-  background: #14171c;
-  color: white;
-}
-.notice {
-  padding: 14px;
-  background: #fff8dc;
-  margin: 12px 0;
-  font-size: 14px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-.error {
-  background: #fff0ee;
-  color: #9f2821;
-}
-.table-scroll {
-  overflow: auto;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  min-width: 760px;
-}
-th {
-  background: #f7f8fa;
-  color: #6b7280;
-  text-align: left;
-  white-space: nowrap;
-}
-td,
-th {
-  padding: 14px 12px;
-  border-bottom: 1px solid #eceef2;
-  vertical-align: top;
-}
-td {
-  max-width: 260px;
-  overflow-wrap: anywhere;
-  line-height: 1.6;
-}
-small {
-  display: block;
-  color: #7b8190;
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-.badge {
-  border-radius: 14px;
-  background: #f5eed1;
-  padding: 4px 9px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.empty {
-  text-align: center;
-  color: #7b8190;
-  padding: 34px;
-}
-.detail-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
-  align-items: start;
-}
-.detail-layout aside {
-  position: sticky;
-  top: 16px;
-}
-.facts {
-  display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  gap: 14px;
-  font-size: 14px;
-}
-.facts dt {
-  color: #777;
-}
-.facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  line-height: 1.7;
-}
-h3 {
-  font-size: 17px;
-  margin: 24px 0 14px;
-}
-details {
-  padding: 16px 0;
-  border-top: 1px solid #eee;
-}
-summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-.stats > div {
-  padding: 12px;
-  background: #f8f9fa;
-  text-align: center;
-}
-.qr {
-  border-top: 1px solid #eee;
-  margin-top: 24px;
-}
-.qr img {
-  width: 100%;
-  margin: 16px 0;
-}
-.qr button {
-  display: block;
-  width: 100%;
-  margin: 10px 0;
-}
-label {
-  display: block;
-  font-size: 14px;
-  margin: 18px 0;
-}
-label textarea,
-label select {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: 8px;
-}
-textarea {
-  min-height: 110px;
-  resize: vertical;
-}
-.full-image {
-  max-width: 100%;
-  display: block;
-  margin: auto;
-}
-@media (max-width: 1050px) {
-  .detail-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .detail-layout aside {
-    position: static;
-  }
-}
-.actions {
-  margin-top: 14px;
-}
-.review-workspace {
-  padding: 0;
-  max-width: none;
-}
-.review-workspace > header {
-  align-items: flex-end;
-  margin: 0 0 13px;
-}
-.review-workspace > header h1 {
-  margin: 0;
-  font-size: 22px;
-}
-.review-workspace > header p {
-  margin: 5px 0 0;
-  font-size: 10px;
-  line-height: 1.5;
-}
-.review-workspace .detail-layout {
-  display: block;
-}
-.review-workspace .detail-layout aside {
-  position: static;
-}
-.review-workspace .detail-layout .panel {
-  padding: 14px;
-  margin: 0 0 12px;
-  border-radius: 7px;
-}
-.review-workspace .facts {
-  display: grid;
-  grid-template-columns: minmax(120px, 18%) minmax(0, 1fr);
-  font-size: 12px;
-  gap: 8px;
-}
-.review-workspace > header button {
-  font-size: 11px;
-}
-.review-workspace .review-summary strong {
-  font-size: 17px;
-}
-.review-summary p {
-  font-size: 11px;
-  color: #657080;
-}
-.review-jumps {
-  display: flex;
-  gap: 7px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #e5e7eb;
-}
-.review-jumps button {
-  font-size: 10px;
-  padding: 5px 9px;
-}
-.review-workspace .desk-facts {
-  padding: 0;
-  font-size: 12px;
-}
-.review-workspace .detail-layout h3 {
-  font-size: 14px;
-  margin: 18px 0 12px;
-}
-.review-workspace .panel-head {
-  align-items: center;
-  border-bottom: 1px solid #e5e7eb;
-  padding-bottom: 10px;
-}
-</style>
-
-<style src="./asset-workspace.css"></style>

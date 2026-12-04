@@ -1,12 +1,19 @@
 <view class="factory-page" bindtouchstart="activity">
-  <view class="card">
-    <mj-heading title="工厂服务" subtitle="{{context ? identity : ''}}"/>
+  <view class="gate-card">
+    <view class="gate-ico">厂</view>
+    <text wx:if="{{context}}" class="gate-pill">当前身份：{{identity}}</text>
+    <view class="gate-title">工厂服务工作台</view>
     <mj-loading wx:if="{{busy && !returnRefresh}}" label="正在读取账号状态"/>
     <view wx:elif="{{message}}" class="feedback">{{message}}</view>
-    <view wx:else class="muted">{{restricted ? '账号使用受限，请查看账号状态。' : '请使用已入驻的工厂账号进入工作台。'}}</view>
-    <button class="primary" bindtap="goAccount" disabled="{{busy}}">{{context ? '账号管理' : '登录 / 选择身份'}}</button>
-    <button wx:if="{{context}}" bindtap="logout" disabled="{{busy}}">退出登录</button>
-    <button wx:if="{{message}}" bindtap="load" disabled="{{busy}}">重新读取</button>
+    <view wx:else class="gate-desc">{{restricted ? '账号使用受限，请查看账号状态。' : '请使用已入驻的工厂账号进入工作台。'}}</view>
+    <view class="gate-tip">租赁方与工厂方账号互斥。如需使用工厂身份，请先退出，再登录对应工厂账号。</view>
+    <view class="gate-actions">
+      <button class="mj-btn-cta primary" bindtap="goAccount" disabled="{{busy}}">{{context ? '账号管理' : '登录 / 选择身份'}}</button>
+      <view class="btn-row">
+        <button wx:if="{{context}}" bindtap="logout" disabled="{{busy}}">退出登录</button>
+        <button bindtap="back">返回我的</button>
+      </view>
+      <button wx:if="{{message}}" bindtap="load" disabled="{{busy}}">重新读取</button>
+    </view>
   </view>
-  <button bindtap="back">返回我的</button>
 </view>

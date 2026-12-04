@@ -1,4 +1,8 @@
 {
+  "navigationBarBackgroundColor": "#fff6c2",
   "navigationBarTitleText": "获取标签",
-  "usingComponents": { "inventory-label": "/components/inventory-label/index" }
+  "usingComponents": {
+    "inventory-label": "/components/inventory-label/index",
+    "prop-code": "/components/prop-code/index"
+  }
 }

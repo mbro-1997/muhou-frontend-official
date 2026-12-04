@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusTag from "../../components/StatusTag.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
@@ -37,7 +38,7 @@ const status: Record<string, string> = {
   draft: "草稿",
   archived: "已归档",
 };
-const effective = (r: Row) => (r.status === "draft" ? "未生效" : "未提供");
+const effective = (r: Row) => (r.status === "draft" ? "未生效" : "—");
 function readableBody(row: Row) {
   if (row.contentType !== "html") return row.contentText || row.contentUrl;
   // 只提取文字。来自规则文档的 HTML 不进入活动 DOM。
@@ -62,10 +63,10 @@ function readableBody(row: Row) {
         </p>
       </div>
       <div>
-        <el-button v-if="detail" class="desk-btn" @click="$emit('back')">返回版本列表</el-button>
+        <el-button v-if="detail" @click="$emit('back')">返回版本列表</el-button>
         <el-button
           v-if="manage && !detail"
-          class="desk-btn primary"
+
           :disabled="locked"
           @click="$emit('create')"
           type="primary">
@@ -73,7 +74,7 @@ function readableBody(row: Row) {
         </el-button>
         <el-button
           v-else-if="manage && detail?.status !== 'draft'"
-          class="desk-btn primary"
+
           :disabled="locked"
           @click="$emit('copy')"
           type="primary">
@@ -83,7 +84,7 @@ function readableBody(row: Row) {
     </div>
     <p v-if="message" role="status">
       {{ message }}
-      <el-button v-if="!detail" class="desk-btn" @click="$emit('search')">重新读取</el-button>
+      <el-button v-if="!detail" @click="$emit('search')">重新读取</el-button>
     </p>
     <template v-if="!detail">
       <DeskPanel title="规则文档" :meta="loading || message ? undefined : '共 ' + total + ' 个版本'">
@@ -133,7 +134,7 @@ function readableBody(row: Row) {
           </el-form-item>
         </DeskFilters>
         <div class="desk-scroll">
-          <DeskTable
+          <DeskTable :action-width="104"
             :data="rows"
             :empty-text="loading ? '正在读取…' : message ? '读取失败' : '暂无符合条件的规则版本'">
             <el-table-column label="规则编码" min-width="145" prop="ruleCode" />
@@ -144,7 +145,7 @@ function readableBody(row: Row) {
             </el-table-column>
             <el-table-column label="状态" min-width="94">
               <template #default="{ row: r }">
-                <span class="desk-status" :class="r.status">{{ status[r.status] }}</span>
+                <StatusTag :code="r.status" :label="status[r.status]" />
               </template>
             </el-table-column>
             <el-table-column label="强制重确认" min-width="94">
@@ -154,19 +155,17 @@ function readableBody(row: Row) {
               <template #default="{ row: r }">{{ effective(r) }}</template>
             </el-table-column>
             <el-table-column label="最近更新人" min-width="94">
-              <template #default>未提供</template>
+              <template #default><span class="desk-missing">—</span></template>
             </el-table-column>
-            <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-              <template #default="{ row: r }">
-                <el-button
-                  :disabled="locked"
-                  @click="$emit('inspect', r, manage && r.status === 'draft')"
-                  size="small"
-                  plain>
-                  {{ manage && r.status === "draft" ? "编辑" : "版本" }}
-                </el-button>
-              </template>
-            </el-table-column>
+            <template #actions="{ row: r }">
+              <el-button
+                :disabled="locked"
+                @click="$emit('inspect', r, manage && r.status === 'draft')"
+                size="small"
+                link class="desk-row-link">
+                {{ manage && r.status === "draft" ? "编辑" : "版本" }}
+              </el-button>
+            </template>
           </DeskTable>
         </div>
 
@@ -202,17 +201,11 @@ function readableBody(row: Row) {
         </div>
       </DeskPanel>
       <div class="desk-body" v-if="manage && detail.status === 'draft'">
-        <el-button class="desk-btn" :disabled="locked" @click="$emit('edit')">编辑草稿</el-button>
-        <el-button class="desk-btn primary" :disabled="locked" @click="$emit('publish')" type="primary">
+        <el-button :disabled="locked" @click="$emit('edit')">编辑草稿</el-button>
+        <el-button  :disabled="locked" @click="$emit('publish')" type="primary">
           发布规则
         </el-button>
       </div>
     </template>
   </div>
 </template>
-<style scoped>
-.rule-body {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-</style>

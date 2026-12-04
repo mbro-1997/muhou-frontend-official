@@ -31,7 +31,7 @@ function takeDraft(page) {
   clearDraft(page);
   return draft && session.isCurrent(draft.owner) && draft.id === page.data.id ? draft.values : null;
 }
-async function run(page, action) {
+async function run(page, action, { toastOnError = false } = {}) {
   if (page.data.busy) return;
   const owner = session.capture();
   page.setData({ busy: true, message: "", pdfMessage: false });
@@ -55,6 +55,9 @@ async function run(page, action) {
         dirty: false,
       });
     }
+    if (error.reason === "CHECKLIST_LIMIT_REACHED" || error.reason === "SCHEME_LIMIT_REACHED")
+      return hint(api.reasons[error.reason]);
+    if (toastOnError) return hint(error.message);
     page.setData({
       message: error.message,
       conflict: error.reason === "VERSION_CONFLICT",

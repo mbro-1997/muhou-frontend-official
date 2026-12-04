@@ -1,28 +1,37 @@
-<view class="trade">
-  <view wx:if="{{source}}" class="section">
-    <view class="item-title">咨询进度</view>
-    <view wx:if="{{record}}">{{record.title}} · {{record.statusLabel}}</view>
+<view class="trade service-page">
+  <view class="mj-card section service-hero">
+    <view class="service-heading"><view class="chat-mark" aria-hidden="true"><mj-icon name="chat" size="{{18}}"/></view><view><view class="heading">幕间微信在线客服</view><text>通过微信原生会话联系平台客服</text></view></view>
+    <text>可关联业务卡片，在微信客服会话中与平台沟通。</text>
+  </view>
+  <view wx:if="{{!linkedEntry}}" class="mj-card section service-list">
+    <view class="row"><text class="heading">最近业务（选填）</text><text class="muted">仅本人可见</text></view>
+    <mj-loading wx:if="{{busy && !returnRefresh && !items.length}}" label="正在读取"/>
+    <block wx:for="{{items}}" wx:key="sourceKey">
+      <button wx:if="{{showAll || index < 4}}" class="service-item {{source.sourceId===item.source.sourceId && source.sourceType===item.source.sourceType?'active':''}}" data-index="{{index}}" bindtap="select" disabled="{{busy}}">
+        <view><text class="type-label">{{item.sourceLabel}}</text><view class="item-title">{{item.displayTitle}} · {{item.statusLabel}}</view><text class="muted">尾号 #{{item.tail}}</text></view>
+        <text class="service-check">{{source.sourceId===item.source.sourceId && source.sourceType===item.source.sourceType?'✓':''}}</text>
+      </button>
+    </block>
+    <button wx:if="{{items.length>4 || !exhausted && items.length}}" bindtap="toggleList" class="service-more">{{showAll?'收起最近业务 ▴':'展开更多最近业务 ▾'}}</button>
+    <mj-empty wx:if="{{(!busy || returnRefresh) && !message && !items.length}}" title="暂无可关联的业务"/>
+  </view>
+  <view wx:if="{{source}}" class="mj-card section">
+    <view class="heading">咨询进度</view><view wx:if="{{record}}">{{record.displayTitle}} · {{record.statusLabel}}</view>
     <block wx:if="{{checked}}">
-      <view wx:if="{{progress}}">案件号 {{progress.caseNo}} · {{progress.status==='resolved'?'已解决':'人工已登记'}}</view>
+      <view wx:if="{{progress}}">案件号 {{caseLabel}} · {{progress.status==='resolved'?'已解决':'人工已登记'}}</view>
       <view wx:else>暂无人工处理记录</view>
       <view wx:if="{{context.contextStatus==='expired'}}">咨询卡片已过期，可重新准备。</view>
       <view wx:if="{{context.contextStatus==='sent'}}">微信已确认发送卡片</view>
-      <button wx:if="{{!card}}" bindtap="prepare" disabled="{{busy}}">{{context?'重新准备咨询卡片':'准备咨询卡片'}}</button>
-      <block wx:else>
-        <view>卡片有效至 {{expiresText}}</view>
-        <button open-type="contact" show-message-card session-from="{{card.contextToken}}" send-message-title="{{context.title}}" send-message-path="{{context.returnPagePath}}" bindcontact="returned" binderror="failed">联系微信客服</button>
-      </block>
+      <view wx:if="{{card}}">卡片有效至 {{expiresText}}</view>
     </block>
     <button bindtap="refresh" disabled="{{busy}}">刷新进度</button>
     <button bindtap="back">返回原业务页</button>
   </view>
-  <block wx:else>
-    <view class="section hero"><view class="heading">需要协助的事情</view><view class="muted">选择要咨询的业务，可将对应业务卡片发送给微信客服。</view></view>
-    <view class="section service-list"><view class="row"><text class="heading">最近业务</text><text class="muted">仅本人可见</text></view>
-    <view wx:if="{{busy && !returnRefresh && !items.length}}" class="blank"><mj-loading label="正在读取"/></view>
-    <button class="service-item" wx:for="{{items}}" wx:key="sourceKey" data-index="{{index}}" bindtap="select" disabled="{{busy}}"><view class="muted">{{item.sourceLabel}}</view><view class="item-title">{{item.title}}</view><view>{{item.statusLabel}} ›</view></button>
-    <view wx:if="{{(!busy || returnRefresh) && !message && !items.length}}" class="blank">暂无可关联的业务</view></view>
-    <view class="section"><view class="heading">其他帮助</view><button class="service-direct" open-type="contact" bindcontact="returned" binderror="failed">没有对应业务，直接咨询 ›</button></view>
-  </block>
+  <view class="mj-card section"><button class="service-direct" open-type="contact" bindcontact="returned" binderror="failed">没有对应业务，直接咨询 ›</button></view>
   <view wx:if="{{message}}" class="feedback">{{message}}<button wx:if="{{!source}}" bindtap="retryList" disabled="{{busy}}">重试</button></view>
+  <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions footer">
+    <button wx:if="{{source && !card}}" class="primary" bindtap="prepare" disabled="{{!checked || busy}}">{{context?'重新准备咨询卡片':'准备咨询卡片'}}</button>
+    <button wx:elif="{{card}}" class="primary" open-type="contact" show-message-card session-from="{{card.contextToken}}" send-message-title="{{record.displayTitle}} #{{record.tail}}" send-message-path="{{context.returnPagePath}}" bindcontact="returned" binderror="failed">打开微信客服聊天 ›</button>
+    <button wx:else class="primary" open-type="contact" bindcontact="returned" binderror="failed">打开微信客服聊天 ›</button>
+  </view></mj-bottom-bar>
 </view>

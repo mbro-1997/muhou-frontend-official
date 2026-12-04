@@ -1,7 +1,24 @@
-<view class="custom">
- <list-filters resettable="{{kind !== 'requirements' || status}}" bindresetfilters="resetFilters" quiet="{{returnRefresh}}" filters="{{filterGroups}}" values="{{ {kind:kind} }}" disabled="{{busy}}" bindselectfilter="tab"/>
- <view class="bar"><dict-select title="业务状态" range="{{choices}}" value="{{filterIndex}}" bindchange="filter" disabled="{{busy}}" display="{{filterLabel || '全部状态'}}" quiet="{{returnRefresh}}"/><button wx:if="{{!factory && kind==='requirements'}}" class="create-demand" bindtap="create">新建需求</button></view>
+<view class="custom custom-list {{factory?'factory-list':''}}">
+ <view class="list-controls">
+   <view class="kind-tabs">
+     <button wx:for="{{filterGroups[0].options}}" wx:key="code" class="{{kind===item.code?'active':''}}" data-kind="{{item.code}}" disabled="{{busy}}" bindtap="tab">{{item.label}}</button>
+   </view>
+   <view class="status-row">
+     <scroll-view scroll-x class="status-scroll">
+       <button wx:for="{{choices}}" wx:key="*this" class="status-chip {{filterIndex===index?'active':''}}" data-index="{{index}}" disabled="{{busy}}" bindtap="filter">{{item}}</button>
+     </scroll-view>
+     <button wx:if="{{kind!=='requirements' || status}}" class="reset-filter" disabled="{{busy}}" bindtap="resetFilters">重置</button>
+   </view>
+ </view>
  <view class="notice" wx:if="{{message}}">{{message}}<button bindtap="retry">重试</button></view>
- <view class="card" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}" bindtap="open"><view class="bar"><text class="title">{{item.title || item.number}}</text><text class="row-status">{{item.label}}</text></view><view class="muted">{{item.updatedTime}}</view><view wx:if="{{item.amount}}">¥{{item.amount}}</view></view>
- <view class="muted list-empty" wx:if="{{(!busy || returnRefresh) && !rows.length && !message}}">暂无符合条件的记录</view><view wx:if="{{busy && !returnRefresh}}"><mj-loading label="正在读取"/></view><button wx:if="{{!exhausted && rows.length < total}}" bindtap="more">加载更多</button>
+ <view class="mj-card card" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
+   <view class="bar"><text class="title">{{item.listTitle}}</text><mj-status-tag code="{{item.tone}}" label="{{item.label}}"/></view>
+   <view class="list-meta" wx:if="{{factory || item.factoryName || item.amount}}">
+     <text>{{factory ? (item.amount ? '金额 ¥' + item.amount : (kind==='orders'?'定制购买':'定制需求')) : item.factoryName}}</text>
+     <text wx:if="{{factory}}">{{item.openLabel}} ›</text><text wx:elif="{{item.amount}}">¥{{item.amount}}</text>
+   </view>
+   <view class="list-foot"><text>{{item.updatedTime?'更新于 ':''}}{{item.updatedTime}}</text><text>{{factory?'单号 #'+item.tail:'查看 ›'}}</text></view>
+ </view>
+ <mj-empty wx:if="{{(!busy || returnRefresh) && !rows.length && !message}}" title="暂无符合条件的记录"/><view wx:if="{{busy && !returnRefresh}}"><mj-loading label="正在读取"/></view><button wx:if="{{!exhausted && rows.length < total}}" bindtap="more">加载更多</button>
+<mj-bottom-bar wx:if="{{!factory && kind==='requirements'}}" reserve-space="{{false}}"><view class="mj-actions form-actions"><button class="primary" bindtap="create">＋ 新建定制需求</button></view></mj-bottom-bar>
 </view>

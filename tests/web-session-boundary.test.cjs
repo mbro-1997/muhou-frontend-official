@@ -259,10 +259,10 @@ test("Web old page finally does not clear B in-flight flag", async () => {
   await current;
   assert.equal(v.busy.value, false);
 });
-test("Web actual AdminLayout logout failure still navigates to locally logged-out login", async () => {
+test("Web actual AppNavbar logout failure still navigates to locally logged-out login", async () => {
   const f = fixture();
   active(f);
-  const v = f.load("layouts/AdminLayout.vue", ["exit"]);
+  const v = f.load("layouts/components/AppNavbar.vue", ["exit"]);
   const exiting = v.exit();
   f.reply(f.pending[0]);
   await flush();
@@ -277,7 +277,7 @@ for (const result of ["200", "401", "network"])
     const f = fixture(),
       s = f.load("session/state.ts"),
       b = active(f);
-    const v = f.load("layouts/AdminLayout.vue", ["exit"]);
+    const v = f.load("layouts/components/AppNavbar.vue", ["exit"]);
     const exiting = v.exit();
     f.reply(f.pending[0]);
     await flush();

@@ -1,2 +1,2 @@
-@import "../../styles/verification.wxss";
 @import "../../styles/surfaces.wxss";
+@import "../../styles/verification.wxss";

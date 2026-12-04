@@ -1,5 +1,5 @@
 const api = require("../../services/props");
-const { displayTime } = require("../../services/display-time");
+const { displaySecond } = require("../../services/display-time");
 
 const sources = {
   manual_adjustment: "库存调整", repair_complete: "维修完成", order_fulfillment: "订单履约",
@@ -21,7 +21,7 @@ require("../../session/page")({
       if (round !== this.round) return;
       const items = result.items.map(row => ({
         ...row, from: row.fromStatus ? api.names[row.fromStatus] : "初始", to: api.names[row.toStatus],
-        source: sources[row.sourceType] || row.sourceType, createdTime: displayTime(row.createdAt),
+        source: sources[row.sourceType] || "状态变更", createdTime: displaySecond(row.createdAt),
       }));
       this.retryPage = null;
       this.setData({ items, total: result.total, page });

@@ -41,6 +41,7 @@ function target(route, q) {
                 "select",
                 "view",
                 "statement",
+                "report",
               ].includes(k),
             )
             .map(([k, v]) => k + "=" + encodeURIComponent(v))

@@ -1,8 +1,18 @@
 @import "../../templates/fulfillment.wxss";
-.leg-form picker,.fee { margin-top:18rpx; padding:14rpx; background:#f8fafc; border-radius:8rpx; }
+.leg-form picker,.fee { margin-top:18rpx; padding:14rpx; background:var(--mj-soft); border-radius:8rpx; }
 .leg-form label { display:block; margin:12rpx 0; }
 @import "../../styles/surfaces.wxss";
 
 .fulfill button.expense-photo { min-height:60px; padding-left:40px; }
 
 .expense-thumb { width:88px; height:88px; border-radius:8px; }
+
+.fulfill .expense-hero { background:linear-gradient(135deg,var(--mj-brand-soft),var(--mj-paper)); }
+.expense-totals { margin:24rpx 0 12rpx; }
+.expense-totals>view { background:var(--mj-paper); }
+.expense-totals text+text { color:var(--mj-ink); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.leg-help { margin-top:18rpx; border-top:2rpx solid var(--mj-line); padding-top:16rpx; }
+.leg-help button { width:100%; border-radius:999rpx; }
+.leg-help navigator { margin-top:12rpx; color:var(--mj-success-ink); font-size:24rpx; }
+
+.fulfill .save-draft { width:100%; margin:16rpx 0; border-radius:999rpx; }

@@ -1,2 +1,2 @@
 <import src="../../templates/extensions.wxml"/>
-<template is="extensions" data="{{id,items,detail,reason,busy,returnRefresh,message,pending,total,page}}"/>
+<template is="extensions" data="{{factory,id,items,detail,reason,busy,returnRefresh,message,pending,total,page}}"/>

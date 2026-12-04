@@ -1,1 +1,7 @@
-@import "common.wxss";
+@import "onboarding.wxss";
+.onboarding .rule-card.checked { border-color:var(--mj-brand-press); background:var(--mj-canvas); }
+.rule-title,.rule-check { display:flex; align-items:center; gap:8px; }
+.rule-title { font-size:15px; font-weight:700; justify-content:space-between; min-height:34px; }
+.rule-title>text:last-child { color:var(--mj-muted); }
+.rule-check { min-height:40px; font-size:13px; }
+.onboarding .rule-body { margin-top:12px; }

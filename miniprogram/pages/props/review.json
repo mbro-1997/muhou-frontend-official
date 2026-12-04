@@ -1,7 +1,9 @@
 {
+  "navigationBarBackgroundColor": "#fff6c2",
   "navigationBarTitleText": "审核详情",
   "usingComponents": {
     "prop-fields": "/components/prop-fields/index",
-    "prop-grid": "/components/prop-grid/index"
+    "prop-grid": "/components/prop-grid/index",
+    "prop-code": "/components/prop-code/index"
   }
 }

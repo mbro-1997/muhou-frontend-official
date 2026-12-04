@@ -1,3 +1,4 @@
+const colors = require("../styles/native-colors");
 const successToast = require("./success-toast");
 const uniqueRows = require("./unique-rows");
 const api = require("./planning"),
@@ -153,7 +154,7 @@ module.exports = function (kind, scope = "active") {
       try {
         const confirmed = await ui.confirm("删除" + label + "？",
           "「" + row.listTitle + "」将永久删除，无法恢复。" + (plan ? "此前发出的分享链接将失效。" : ""),
-          { confirmText: "确认删除", confirmColor: "#af3429" });
+          { confirmText: "确认删除", confirmColor: colors.dangerInk });
         if (!confirmed || !session.isCurrent(owner) || this.data.factoryRoot || this.data.busy) return;
         this.setData({ busy: true, message: "", retryDeleteId: "" });
         let failure;

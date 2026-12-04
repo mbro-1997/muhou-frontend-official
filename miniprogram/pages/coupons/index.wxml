@@ -1,2 +1,30 @@
-<view class="trade"><list-filters resettable="{{status !== 'available'}}" bindresetfilters="resetFilters" quiet="{{returnRefresh}}" filters="{{[{key:'status',title:'使用状态',options:[{code:'available',label:'可用 '+availableCount},{code:'unavailable',label:'不可用 '+unavailableCount}]}]}}" values="{{ {status:status} }}" disabled="{{busy}}" bindselectfilter="filter"/><view class="toolbar"><button bindtap="openOffers">领取优惠券</button><button bindtap="records">使用记录 ›</button></view><view class="notice">结算时按实际节省金额推荐最省的一张，可手动更换或不使用。</view><view wx:if="{{message}}" class="feedback">{{message}}<button bindtap="retry">重试</button></view><view wx:for="{{items}}" wx:key="id" class="coupon" data-id="{{item.id}}" bindtap="detail"><view class="coupon-value">{{item.value}}</view><view class="coupon-info"><view class="item-title">{{item.name}}</view><view class="muted">租金满 ¥{{item.threshold}} 可用 · {{item.label}}</view><view class="muted">{{item.validUntilText}} 到期</view><view class="link">查看规则 ›</view></view></view><view wx:if="{{!items.length && !message}}" class="blank"><mj-loading wx:if="{{busy && !returnRefresh}}" label="正在读取"/><text wx:else>当前暂无优惠券</text></view></view>
+<wxs module="show" src="../../templates/display.wxs"/>
+<import src="../../templates/renter-trade.wxml"/>
+<view class="trade">
+  <view class="coupon-tabs">
+    <view class="segments">
+      <button class="{{status==='available'?'active':''}}" data-value="available" bindtap="filter" disabled="{{busy}}">可用 {{availableCount}}</button>
+      <button class="{{status==='unavailable'?'active':''}}" data-value="unavailable" bindtap="filter" disabled="{{busy}}">不可用 {{unavailableCount}}</button>
+    </view>
+    <button class="record-link" bindtap="records">使用记录 ›</button></view>
+  <view class="offers-bar">
+    <button class="primary pill" bindtap="openOffers">＋ 领取优惠券</button>
+    <text>结算自动推荐最省券</text>
+  </view>
+  <view class="notice">结算时按实际节省金额推荐最省的一张，可手动更换或不使用。</view>
+  <view wx:if="{{message}}" class="feedback">{{message}}<button bindtap="retry">重试</button></view>
+  <view wx:for="{{items}}" wx:key="id" class="mj-card coupon {{status==='available'?'':'inactive'}}" data-id="{{item.id}}" bindtap="detail">
+    <view class="coupon-value">{{item.type==='fixed_amount'?'¥'+show.money(item.faceValue):item.value}}</view>
+    <view class="coupon-info">
+      <view class="item-title">{{item.name}}</view>
+      <view class="muted">租金满 ¥{{show.money(item.threshold)}} 可用 · {{item.label}}</view>
+      <view class="muted">{{item.validUntilText}} 到期</view>
+      <view class="link">查看规则 ›</view></view>
+  </view>
+  <view wx:if="{{!items.length && !message}}" class="{{busy && !returnRefresh ? 'blank' : ''}}">
+    <mj-loading wx:if="{{busy && !returnRefresh}}" label="正在读取"/>
+    <block wx:else>
+      <template is="trade-empty" data="{{title:'当前暂无优惠券',note:'领取优惠券后可在订单结算时使用。',mark:'券'}}"/>
+    </block></view>
+</view>
 <coupon-offers id="couponOffers" bindclaimed="refreshWallet"/>

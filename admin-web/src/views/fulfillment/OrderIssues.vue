@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { formatYuan } from "../../utils/format";
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
@@ -6,7 +9,6 @@ import DeskQueueMetrics from "../../components/DeskQueueMetrics.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import DeskPanel from "../../components/DeskPanel.vue";
 import OpenArbitration from "./OpenArbitration.vue";
-import "../trading/trading.css";
 import { onMounted, ref, watch } from "vue";
 import { api } from "../../api/http";
 import { command, hasPending, query, recover, time, tradeError } from "../../api/trading";
@@ -259,7 +261,7 @@ function resetFilters() {
 <template>
   <main class="trade-admin">
     <header class="desk-head">
-      <h1>{{ detail ? "订单问题详情" : "订单问题列表" }}</h1>
+      <div><h1>{{ detail ? "订单问题详情" : "订单问题列表" }}</h1><p v-if="!detail">未确认显示待协商。确认后显示继续履约或终止收尾中，实际完成后显示已终止。</p></div>
       <el-button v-if="detail" @click="detail = null" :disabled="busy">返回列表</el-button>
     </header>
     <p v-if="message" role="alert">{{ message }}</p>
@@ -282,12 +284,16 @@ function resetFilters() {
         </el-form-item>
       </DeskFilters>
 
-      <DeskTable :data="rows" :empty-text="busy ? '正在读取…' : message ? '读取失败' : '当前没有匹配的问题'">
-        <el-table-column label="问题编号" min-width="138" prop="id" />
+      <DeskTable :action-width="104" :data="rows" :empty-text="busy ? '正在读取…' : message ? '读取失败' : '当前没有匹配的问题'">
+        <el-table-column label="问题编号" min-width="138">
+          <template #default="{ row }"><DeskCode :value="row.id" /></template>
+        </el-table-column>
         <el-table-column label="阶段" min-width="94">
           <template #default="{ row: item }">{{ item.scene === "receipt" ? "收货" : "使用中" }}</template>
         </el-table-column>
-        <el-table-column label="关联订单" min-width="94" prop="orderNo" />
+        <el-table-column label="关联订单" min-width="94">
+          <template #default="{ row }"><DeskCode :value="row.orderNo" /></template>
+        </el-table-column>
         <el-table-column label="工厂" min-width="94" prop="factoryName" />
         <el-table-column label="问题摘要" min-width="94" prop="summary" />
         <el-table-column label="履约处理" min-width="94">
@@ -302,18 +308,16 @@ function resetFilters() {
           </template>
         </el-table-column>
         <el-table-column label="截止日期" min-width="108">
-          <template #default>未提供</template>
+          <template #default><span class="desk-missing">—</span></template>
         </el-table-column>
         <el-table-column label="状态" min-width="94">
-          <template #default="{ row: item }">{{ statuses[item.status] }}</template>
+          <template #default="{ row: item }"><StatusTag :code="item.status" :label="statuses[item.status]" /></template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-          <template #default="{ row: item }">
-            <el-button @click="show(item.id)" :disabled="busy" size="small" link class="desk-row-link">
-              详情
-            </el-button>
-          </template>
-        </el-table-column>
+        <template #actions="{ row: item }">
+          <el-button @click="show(item.id)" :disabled="busy" size="small" link class="desk-row-link">
+            详情
+          </el-button>
+        </template>
       </DeskTable>
 
       <DeskPager :page="page" :total="total" :busy="busy" @turn="list(page + $event)" />
@@ -325,9 +329,9 @@ function resetFilters() {
         :source-id="detail.id"
         source-type="receipt_problem"
         :evidence-ids="detail.evidenceIds" />
-      <h2>{{ detail.scene === "receipt" ? "收货问题" : "使用中异常" }} · {{ statuses[detail.status] }}</h2>
+      <h2>{{ detail.scene === "receipt" ? "收货问题" : "使用中异常" }} · <StatusTag :code="detail.status" :label="statuses[detail.status]" /></h2>
       <p>{{ detail.summary }}</p>
-      <p>订单 {{ detail.orderNo }} · {{ detail.factoryName }}</p>
+      <p>订单 <DeskCode :value="detail.orderNo" /> · {{ detail.factoryName }}</p>
       <ul>
         <li v-for="item in detail.items" :key="item.itemId + item.issueType">
           {{ types[item.issueType] }} · {{ item.quantity }} 件
@@ -362,8 +366,8 @@ function resetFilters() {
         <p>{{ detail.plan.solutionSummary }}</p>
         <p v-if="detail.plan.recovery">回收安排　{{ detail.plan.recovery }}</p>
         <p v-for="refund in detail.plan.refunds" :key="refund.refundId">
-          ¥{{ (refund.amountFen / 100).toFixed(2) }} · {{ refundLabels[refund.status] }} ·
-          {{ refund.refundId }}
+          ¥{{ formatYuan(refund.amountFen) }} · <StatusTag :code="refund.status" :label="refundLabels[refund.status]" /> ·
+          <DeskCode :value="refund.refundId" />
         </p>
       </section>
       <el-button

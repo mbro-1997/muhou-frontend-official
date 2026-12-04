@@ -1,6 +1,8 @@
 {
+  "navigationBarBackgroundColor": "#fff6c2",
   "navigationBarTitleText": "道具资料",
   "usingComponents": {
-    "prop-fields": "/components/prop-fields/index"
+    "prop-fields": "/components/prop-fields/index",
+    "prop-code": "/components/prop-code/index"
   }
 }

@@ -1,4 +1,4 @@
-<view wx:if="{{!hidden}}" class="tabbar"
+<view wx:if="{{!hidden}}" class="tabbar mj-theme"
   ><view
     wx:for="{{items}}"
     wx:key="path"

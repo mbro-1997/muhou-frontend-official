@@ -1,5 +1,7 @@
 {
   "navigationBarTitleText": "订单详情",
+  "navigationBarBackgroundColor": "#111827",
+  "navigationBarTextStyle": "white",
   "usingComponents": {
     "public-prop-image": "/components/public-prop-image/index",
     "mj-action-sheet": "/components/action-sheet/index"

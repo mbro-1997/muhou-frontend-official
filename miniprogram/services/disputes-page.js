@@ -1,3 +1,4 @@
+const { displayMinute } = require('./display-time');
 const { hint } = require("./form-error");
 const successToast = require("./success-toast");
 const api = require('./trading');
@@ -13,13 +14,13 @@ const stages=[{key:'',name:'全部有效案件'},{key:'awaiting_decision',name:'
 const issueTypes=[{code:'damaged',name:'损坏'},{code:'quantity_mismatch',name:'数量不符'},{code:'hidden_defect',name:'隐蔽故障'},{code:'other',name:'其他'}];
 const verbs={confirm:'确认核定金额',appeal:'提交申诉',submit:'正式提交索赔',withdraw:'撤回索赔',supplement:'提交补充材料',pay:'支付待补金额',save:'保存草稿'};
 function present(row){
-  return {...row,label:status[row.status],date:api.displayTime(row.createdAt),deadline:api.displayTime(row.responseDeadlineAt),
+  return {...row,label:status[row.status],date:displayMinute(row.createdAt),deadline:displayMinute(row.responseDeadlineAt),
     deposit: row.depositBalance && {
       paid:api.money(row.depositBalance.paidFen), deducted:api.money(row.depositBalance.deductedFen),
       refunded:api.money(row.depositBalance.refundedFen), reserved:api.money(row.depositBalance.reservedFen),
     },
     decisionLabel: {draft:"裁决草稿",confirmed:"裁决结果",cancelled:"裁决已撤销"}[row.decision?.status],
-    decisionTime: api.displayTime(row.decision?.confirmedAt),
+    decisionTime: time(row.decision?.confirmedAt),
     availableDeposit:api.money(row.availableDepositFen),
     claimed:api.money(row.claimedFen),approved:api.money(row.approvedLossFen),outstanding:api.money(row.outstandingFen),
     paid:api.money(row.paidFen),total:api.money(row.receivableFen),deducted:api.money(row.depositDeductedFen),loss:api.money(row.confirmedLossFen),
@@ -75,7 +76,7 @@ module.exports=function disputePage(factory){
     resetFilters() {
       if (!this.data.detail && !this.data.creating) return this.chooseTab({ detail: { value: 'claims' } });
     },
-    chooseTab(e){if(this.data.busy)return;this.setData({kind:e.detail.value,stageIndex:0,page:1,items:[],id:'',detail:null,creating:false,editing:false,summary:'',amount:'',photos:[]});return this.load();},
+    chooseTab(e){if(this.data.busy)return;this.setData({kind:e.currentTarget?.dataset?.value || e.detail.value,stageIndex:0,page:1,items:[],id:'',detail:null,creating:false,editing:false,summary:'',amount:'',photos:[]});return this.load();},
     changePage(e){this.setData({page:this.data.page+Number(e.currentTarget.dataset.step),id:'',detail:null,editing:false});return this.load();},
     open(e){this.setData({id:e.currentTarget.dataset.id,detail:null,editing:false,creating:false,summary:'',photos:[]});return this.load();},
     edit(e){this.setData({[e.currentTarget.dataset.field]:e.detail.value});},

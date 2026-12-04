@@ -1,1 +1,13 @@
 @import "../common.wxss";
+
+.prop-page .panel.warm-hero { background: linear-gradient(180deg, var(--mj-warm-header) 0%, var(--mj-canvas) 68%, var(--mj-canvas) 100%); flex: none; }
+.tip { background: var(--mj-brand-soft); border: 1px solid var(--mj-brand-line); border-radius: 12px; padding: 10px 12px; font-size: 12px; color: var(--mj-brand-ink); line-height: 1.5; }
+.kv { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--mj-soft); font-size: 13px; }
+.kv > text:first-child { color: var(--mj-muted); }
+.kv:last-child { border-bottom: none; padding-bottom: 0; }
+.prop-page .footer-actions .secondary-btn { height: 42px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--mj-line); background: var(--mj-paper); font-size: 13px; font-weight: 600; }
+.prop-page .footer-actions .primary-btn:not([disabled]) { flex: 1; height: 42px; border: none; border-radius: 999px; background: var(--mj-brand); color: var(--mj-ink); font-size: 14px; font-weight: 800; }
+.tip { margin:10px 0; }
+.kv { gap:12px; }
+.kv > text:first-child { flex:none; }
+.kv > text:last-child { text-align:right; overflow-wrap:anywhere; }

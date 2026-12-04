@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DeskValue from "../../components/DeskValue.vue";
+import DeskDialog from "../../components/DeskDialog.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskQueueMetrics from "../../components/DeskQueueMetrics.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
@@ -29,6 +31,17 @@ const route = useRoute();
 const section = route.path.split("/").pop() ?? "";
 const config = pages[section];
 if (!config) throw new Error("未配置管理端页面 " + route.path);
+const introductions: Record<string, string> = {
+  "cases": "所有需人工处理的审核、履约、客服事项集中在此，点击详情后执行判断与跟进。",
+  "accounts": "账号状态与管理员正式身份必须同时有效。首期账号默认绑定平台管理员角色。",
+  "audits": "追加写入且不可篡改，完整留痕管理员查询敏感资料与高风险业务写操作。",
+  "users": "只读查询用户账号、业务身份与认证状态。不可在此直接修改订单、信用分或资金。",
+  "role-grants": "勾选一级目录仅控制目录本身，不会自动连带授予下级敏感资料权限。所有修改均写入操作审计。",
+};
+function filterHint(key: string) {
+  if (key === "keyword") return { users: "昵称 / 手机号 / 用户编号", cases: "案件号 / 标题 / 主体", accounts: "请输入登录名或用户编号" }[section];
+  return { caseType: "请输入案件类型", adminUserId: "请输入操作者编号", targetModule: "请输入来源模块", from: "输入起始时间", until: "输入截止时间" }[key];
+}
 const base = "/api/admin/" + config.endpoint;
 const allowed = (p: string) => me.value?.permissions.includes("admin:" + p) === true;
 const dashboard = ref<Dashboard | null>(null);
@@ -45,6 +58,13 @@ const form = ref<Row | null>(null),
   grantNodes = ref<GrantNode[]>([]),
   grantSelection = ref<string[]>([]),
   resultRefs = ref<Row[]>([]);
+const grantChanges = computed(() => {
+  const before = new Set<string>(detail.value?.menuIds ?? []);
+  const after = new Set<string>(pending.value?.body.menuIds ?? grantSelection.value);
+  const added = [...after].filter(id => !before.has(id)).length;
+  const removed = [...before].filter(id => !after.has(id)).length;
+  return `待保存变更：+${added} 项 / -${removed} 项`;
+});
 const extraGrant = ref("");
 const returnDraftToList = ref(false);
 function addGrantNode() {
@@ -144,10 +164,16 @@ async function load() {
     if (token === serial && view.current(owner)) loading.value = false;
   }
 }
-onMounted(() => {
+onMounted(async () => {
   filters.value = Object.fromEntries(config.filters.map((key) => [key, ""]));
   restore();
-  void load();
+  const owner = view.capture();
+  await load();
+  if (!view.current(owner)) return;
+  const caseId = route.query.caseId;
+  if (section === "cases" && !form.value && allowed("case:view") && typeof caseId === "string" && /^[a-f0-9]{32}$/i.test(caseId)) {
+    await inspect({ id: caseId });
+  }
 });
 async function inspect(row: Row, openDraft = false) {
   const token = ++serial,
@@ -299,6 +325,7 @@ function resetFilters() {
     :data="dashboard"
     :message="message"
     :cases="allowed('case:list')"
+    :can-view-case="allowed('case:view')"
     @retry="load" />
   <section v-else :class="section === 'rules' ? 'rules-workspace' : 'business-view'">
     <PlatformRules
@@ -334,7 +361,7 @@ function resetFilters() {
       @publish="begin('发布规则', base + '/' + detail?.id + '/publish', {})" />
     <template v-if="section !== 'rules'">
       <header class="desk-head">
-        <h1>
+        <div><h1>
           {{
             section === "role-grants"
               ? "角色与菜单权限"
@@ -343,6 +370,7 @@ function resetFilters() {
               : config.title + (detail ? "详情" : "")
           }}
         </h1>
+        <p v-if="!form && (!detail || section === 'role-grants')">{{ introductions[section] }}</p></div>
         <el-button
           v-if="section === 'role-grants' && detail && !form && allowed('role:manage')"
           type="primary"
@@ -352,12 +380,13 @@ function resetFilters() {
         </el-button>
         <el-button
           v-if="detail && !form && section !== 'role-grants'"
-          class="desk-btn"
+
           @click="detail = null">
           返回列表
         </el-button>
         <div class="actions" v-if="!detail && !form">
           <el-button
+            class="desk-primary"
             v-if="section === 'cases' && allowed('customer-service:create')"
             @click="
               begin('登记客服案件', '/api/admin/customer-service-cases', {
@@ -372,7 +401,7 @@ function resetFilters() {
             登记客服案件
           </el-button>
           <el-button
-            v-if="section === 'accounts' && allowed('account:manage')"
+            class="desk-primary" v-if="section === 'accounts' && allowed('account:manage')"
             @click="
               begin('登记管理员', base, {
                 userId: '',
@@ -400,7 +429,7 @@ function resetFilters() {
       <DeskQueueMetrics v-if="!detail && !form" />
       <DeskRegister
         v-if="listColumns[section] && !detail && !form"
-        :columns="listColumns[section]"
+        :columns="listColumns[section]" :widths="{ caseNo: 188, title: 190, createdAt: 154, userId: 146, operationCode: 158, target: 190 }"
         :labels="labels"
         :rows="rows"
         :title="listNames[section]"
@@ -445,7 +474,7 @@ function resetFilters() {
                 <el-option value="" label="全部" />
                 <el-option v-for="(caption, code) in filterStates[k]" :value="code" :label="caption" />
               </el-select>
-              <el-input v-else v-model.trim="filters[k]" clearable />
+              <el-input v-else v-model.trim="filters[k]" clearable :placeholder="filterHint(k)" />
             </el-form-item>
           </DeskFilters>
         </template>
@@ -464,7 +493,7 @@ function resetFilters() {
       <RolePermissions
         v-if="section === 'role-grants' && detail"
         :role-name="stateText[detail.roleCode] || detail.roleCode"
-        :nodes="grantNodes"
+        :nodes="grantNodes" :change-summary="grantChanges"
         v-model:selection="grantSelection"
         :has-directory="allowed('menu:manage')"
         :editable="allowed('role:manage') && !pending && !busy">
@@ -483,11 +512,18 @@ function resetFilters() {
           <dl class="fact-list">
             <template v-for="k in names(detail).filter((x) => x !== 'menuIds')" :key="k">
               <dt>{{ labels[k] }}</dt>
-              <dd>{{ displayCell(detail, k) }}</dd>
+              <dd><DeskValue :field="String(k)" :value="detail[k]" :text="displayCell(detail, k)" /></dd>
             </template>
           </dl>
+          <details v-if="section === 'audits' && (detail.operationCode || detail.targetType)">
+            <summary>原始审计编码</summary>
+            <dl class="fact-list">
+              <dt>操作编码</dt><dd>{{ detail.operationCode || "—" }}</dd>
+              <dt>对象类型编码</dt><dd>{{ detail.targetType || "—" }}</dd>
+            </dl>
+          </details>
           <el-button
-            v-if="section === 'accounts' && allowed('account:manage')"
+            class="desk-primary" v-if="section === 'accounts' && allowed('account:manage')"
             @click="
               begin('修改账号状态', base + '/' + detail.id + '/status', {
                 enabled: !detail.enabled,
@@ -527,7 +563,7 @@ function resetFilters() {
       </section>
     </template>
     <p v-if="section === 'rules' && form && message" role="alert">{{ message }}</p>
-    <el-dialog
+    <DeskDialog mode="confirm"
       v-if="section === 'role-grants' && form"
       :model-value="true"
       title="保存菜单授权"
@@ -538,11 +574,11 @@ function resetFilters() {
       :close-on-click-modal="false"
       :close-on-press-escape="!pending && !busy"
       :show-close="!pending && !busy"
-      @close="!pending && !busy && (form = null)">
+      @close="!pending && !busy && cancelForm()">
       <el-form label-position="top" @submit.prevent>
         <p>
           {{ stateText[detail?.roleCode] || detail?.roleCode }} · 已选择
-          {{ pending?.body.menuIds?.length ?? grantSelection.length }} 个节点
+          {{ pending?.body.menuIds?.length ?? grantSelection.length }} 个节点 · {{ grantChanges }}
         </p>
         <el-form-item label="操作原因" required>
           <el-input
@@ -561,7 +597,7 @@ function resetFilters() {
           {{ pending ? "按原请求核对结果" : "确认保存" }}
         </el-button>
       </template>
-    </el-dialog>
+    </DeskDialog>
     <form v-else-if="form" @submit.prevent="save">
       <h2>{{ action }}</h2>
       <fieldset :disabled="busy || (!!pending && !recoverAccount)">
@@ -645,24 +681,3 @@ function resetFilters() {
     </form>
   </section>
 </template>
-<style scoped>
-.rules-workspace > form {
-  background: #fff;
-  border: 1px solid #e0e4e8;
-  border-radius: 7px;
-  padding: 16px;
-}
-.rules-workspace fieldset {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-}
-.rules-workspace label {
-  display: grid;
-  gap: 5px;
-  font-size: 12px;
-}
-.rules-workspace textarea {
-  min-height: 95px;
-}
-</style>

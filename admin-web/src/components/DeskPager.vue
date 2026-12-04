@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { ElPagination } from "element-plus";
-import "element-plus/es/components/pagination/style/css";
 defineProps<{ page: number; total: number | string; busy?: boolean; pageSize?: number }>();
 defineEmits<{ turn: [step: number] }>();
 </script>

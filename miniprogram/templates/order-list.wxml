@@ -1,17 +1,46 @@
 <view class="trade order-list">
-  <view class="order-controls">
-    <list-filters resettable="{{view !== 'all' || keyword || submittedKeyword}}" bindresetfilters="clearFilters" quiet="{{returnRefresh}}" filters="{{orderFilters}}" values="{{ {view:view === 'pending_outbound' ? 'accepted' : view} }}"
-      maxlength="{{128}}" disabled="{{busy}}" keyword="{{keyword}}" placeholder="搜索订单号" bindselectfilter="filter" bindkeyword="keyword" bindsearch="search"/>
+  <view class="order-controls renter-controls">
+      <view class="renter-search">
+        <input adjust-position="{{false}}" always-embed class="order-search" value="{{keyword}}" bindinput="keyword" bindconfirm="search" confirm-type="search" maxlength="{{factory?128:64}}" placeholder="{{factory?'搜索道具或订单号':'搜索道具或单号'}}" disabled="{{busy}}"/>
+        <button bindtap="search" disabled="{{busy}}">搜索</button>
+        <button wx:if="{{keyword || submittedKeyword || view !== 'all'}}" bindtap="clearFilters" disabled="{{busy}}">重置</button>
+      </view>
+      <scroll-view scroll-x class="filter-scroll" scroll-into-view="{{factory?'':'view-'+view}}"><view class="quick-filters">
+        <button wx:for="{{orderFilters[0].options}}" wx:key="code" id="view-{{item.code}}" data-value="{{item.code}}" bindtap="filter" disabled="{{busy}}" class="{{(view==='pending_outbound'?'accepted':view)===item.code?'active':''}}">{{item.label}}</button>
+      </view></scroll-view>
   </view>
   <navigator wx:if="{{factory}}" class="order-secondary" url="/pages/factory/extensions">工厂延期申请 ›</navigator>
   <view wx:if="{{message}}" class="feedback">{{message}}<button bindtap="retry">重试读取</button></view>
-  <view wx:for="{{items}}" wx:key="id" class="order-card" data-id="{{item.id}}" bindtap="open">
-    <view class="order-top"><view class="order-title"><view class="strong">{{item.factoryName}}</view><view class="muted order-number">订单号 {{item.orderNo}}</view></view><text class="badge">{{item.label}}</text></view>
-    <view class="order-body"><view><view>{{item.startDate}} 至 {{item.endDate}}</view><view class="muted">现金实付</view></view><text class="strong">¥{{item.paid}}</text></view>
-    <view wx:if="{{item.displayStatus==='pending_accept'}}" class="order-deadline">接单截止 {{item.acceptDeadlineAtText}}</view>
-    <view wx:if="{{item.refundedFen>0 || item.deductedFen>0 || item.terminationRefund}}" class="order-refund"><view wx:if="{{item.refundedFen>0}}">已退回 ¥{{item.refunded}}</view><view wx:if="{{item.deductedFen>0}}">已扣取消费 ¥{{item.deducted}}，不在退款内</view><view wx:if="{{item.terminationRefund}}">{{item.terminationRefund}}</view></view>
-    <view class="order-stage" wx:if="{{factory}}"><text>当前阶段</text><text>{{item.label}} ›</text></view><view wx:else class="order-stage order-open">查看订单详情 ›</view>
+  <block wx:if="{{!factory}}">
+    <view wx:for="{{items}}" wx:key="key" class="mj-card order-card feed-card" data-key="{{item.key}}" bindtap="openFeedCard">
+      <view class="feed-head"><text class="feed-title">{{item.progress}}</text><text class="order-tail">{{item.batch?'结算批次':'租赁订单'}} #{{show.tail(item.recordNo)}}</text></view>
+      <view class="feed-time">{{item.createdMinute}}</view>
+      <view wx:if="{{item.notices.length}}" class="feed-notices">
+        <mj-status-tag wx:for="{{item.notices}}" wx:for-item="notice" wx:key="*this" tone="warning" label="{{notice}}"/>
+      </view>
+      <view class="feed-foot">
+        <view class="feed-amount">{{item.batch?'应付':'实付'}} <text>¥{{show.money(item.amount)}}</text></view>
+        <button wx:if="{{item.actionLabel}}" class="feed-action {{item.primary?'primary-action':''}}" data-key="{{item.key}}" data-action="{{true}}" catchtap="openFeedCard">{{item.actionLabel}}</button>
+      </view>
+    </view>
+  </block>
+  <block wx:else>
+  <view wx:for="{{items}}" wx:key="id" class="mj-card order-card" data-id="{{item.id}}" bindtap="open">
+    <view class="order-top"><view class="order-title"><view class="strong">{{item.factoryName}}</view><text class="order-tail">#{{show.tail(item.orderNo)}}</text></view><mj-status-tag code="{{item.tone}}" label="{{item.label}}"/></view>
+    <view class="factory-order-info">
+      <view><text>租期</text><text>{{show.shortDate(item.startDate)}} 至 {{show.shortDate(item.endDate)}}<text wx:if="{{item.rentalDays}}">（{{item.rentalDays}}天）</text></text></view>
+      <view><text>当前阶段</text><text>{{item.label}}</text></view>
+      <view wx:if="{{item.displayStatus==='pending_accept'}}"><text>接单截止</text><text>{{item.shortDeadline}}</text></view>
+    </view>
+    <view wx:if="{{item.refundedFen>0 || item.deductedFen>0 || item.terminationRefund}}" class="order-refund"><view wx:if="{{item.refundedFen>0}}">已退回 ¥{{show.money(item.refunded)}}</view><view wx:if="{{item.deductedFen>0}}">已扣取消费 ¥{{show.money(item.deducted)}}，不在退款内</view><view wx:if="{{item.terminationRefund}}">{{item.terminationRefund}}</view></view>
+    <view class="order-stage factory-order-foot"><text class="order-price">¥{{show.money(item.paid)}}</text><text class="open-order {{item.displayStatus==='pending_accept'?'accept':''}}">{{item.displayStatus==='pending_accept'?'去接单':'查看详情 ›'}}</text></view>
   </view>
-  <view wx:if="{{!items.length && !message}}" class="blank"><mj-loading wx:if="{{busy && !returnRefresh}}" label="正在读取订单"/><text wx:else>{{factory?'当前分类暂无订单':submittedKeyword?'没有匹配的订单':view==='all'?'暂无订单':'当前分类暂无订单'}}</text><button wx:if="{{!factory && (!busy || returnRefresh) && (submittedKeyword || view!=='all')}}" class="clear-order" bindtap="clearFilters">查看全部订单</button></view>
+  </block>
+  <block wx:if="{{!items.length && !message}}">
+    <view wx:if="{{busy && !returnRefresh}}" class="blank"><mj-loading label="正在读取订单"/></view>
+    <mj-empty wx:elif="{{factory}}" title="当前分类暂无订单"/>
+    <mj-empty wx:else title="{{submittedKeyword?'没有匹配的订单':view==='all'?'暂无订单':'当前分类暂无订单'}}"
+      secondary-label="{{submittedKeyword || view!=='all'?'查看全部订单':''}}" bindsecondary="clearFilters"/>
+  </block>
   <view wx:if="{{items.length && busy && !returnRefresh}}" class="blank"><mj-loading label="正在加载"/></view>
 </view>

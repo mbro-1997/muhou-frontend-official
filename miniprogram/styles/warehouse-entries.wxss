@@ -1,4 +1,4 @@
-.prop-page button.warehouse-scan { width:auto; min-height:44px; margin:0; padding:6px 12px; display:flex; justify-content:center; align-items:center; background:var(--mj-soft); color:var(--mj-active-ink); border-radius:var(--mj-control); font-size:13px; font-weight:600; }
+.prop-page button.warehouse-scan { width:auto; min-height:44px; margin:0; padding:6px 12px; display:flex; justify-content:center; align-items:center; background:var(--mj-soft); color:var(--mj-success-ink); border-radius:var(--mj-control-radius); font-size:13px; font-weight:600; }
 .prop-page button.warehouse-pending-label {
   box-sizing: border-box;
   display: flex;
@@ -10,8 +10,8 @@
   min-height: 44px;
   margin: 0;
   padding: 0 8px;
-  border: 1px solid #d1d5db;
-  border-radius: var(--mj-control);
+  border: 1px solid var(--mj-inverse-muted);
+  border-radius: var(--mj-control-radius);
   background: var(--mj-paper);
   color: var(--mj-ink);
   font-size: 13px;
@@ -19,20 +19,39 @@
   white-space: nowrap;
 }
 .prop-page button.warehouse-pending-label.is-selected {
-  border-color: var(--mj-accent);
-  background: var(--mj-accent);
+  border-color: var(--mj-brand);
+  background: var(--mj-brand);
 }
-.prop-page .empty.warehouse-empty { background:var(--mj-paper); border:1px solid var(--mj-line); border-radius:var(--mj-card); padding:22px 12px; }
+.prop-page .empty.warehouse-empty { background:var(--mj-paper); border:1px solid var(--mj-line); border-radius:var(--mj-card-radius); padding:22px 12px; }
 .stock-head,.stock-foot { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
 .stock-title { min-width:0; font-size:17px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
-.stock-state { flex:none; align-self:flex-start; border-radius:6px; padding:3px 8px; font-size:12px; color:var(--mj-muted); background:var(--mj-soft); }
-.stock-state.pending { background:#fff2c2; color:#70500c; }
-.stock-state.approved { background:var(--mj-active-bg); color:var(--mj-active-ink); }
-.stock-state.rejected { background:#fff0eb; color:#963e28; }
+
+
+
+
 .stock-summary,.stock-excerpt,.stock-note { margin-top:6px; color:var(--mj-muted); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
 .stock-excerpt,.stock-code { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .stock-code { margin-top:6px; color:var(--mj-muted); font-size:12px; }
 .stock-foot { flex-wrap:wrap; border-top:1px solid var(--mj-line); padding-top:10px; margin-top:12px; color:var(--mj-muted); font-size:12px; }
 .stock-number { color:var(--mj-ink); font-size:16px; font-weight:650; }
-.stock-link { margin-left:auto; color:var(--mj-active-ink); font-size:13px; font-weight:650; }
+.stock-link { margin-left:auto; color:var(--mj-success-ink); font-size:13px; font-weight:650; }
 .stock-pressed { opacity:.8; }
+
+.warehouse-page .warehouse-filters { position:sticky; top:0; z-index:4; padding:10px 12px; background:var(--mj-paper); }
+.warehouse-heading,.stock-name,.stock-meta { display:flex; align-items:center; gap:6px; min-width:0; }
+.warehouse-heading,.stock-meta { justify-content:space-between; }
+.warehouse-heading { font-size:16px; font-weight:750; }
+.warehouse-heading text,.stock-meta { font-size:12px; font-weight:400; color:var(--mj-muted); }
+.warehouse-page button.warehouse-scan { min-height:32px; padding:4px 12px; background:var(--mj-brand); color:var(--mj-ink); border-radius:999px; }
+.warehouse-page button.warehouse-pending-label { justify-content:center; height:32px; min-height:32px; }
+.warehouse-page .warehouse-pending-label.is-selected { background:var(--mj-brand-soft); border-color:var(--mj-brand-press); }
+.warehouse-page .panel.stock-card { padding:11px 13px; margin-bottom:8px; border-radius:13px; }
+.warehouse-page .stock-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; }
+.stock-type { flex:none; font-size:10px; font-weight:700; border-radius:5px; padding:2px 6px; background:var(--mj-brand-soft); color:var(--mj-brand-ink); }
+.stock-type.asset { background:var(--mj-ink); color:var(--mj-brand); }
+.warehouse-page .stock-meta { margin-top:6px; }
+.warehouse-page .stock-code { margin:0; font-size:11px; flex:none; }
+.warehouse-page .stock-foot { margin-top:7px; padding-top:7px; }
+.warehouse-page .stock-number { color:inherit; font-size:14px; }
+.qty-zero { color:var(--mj-price); font-weight:700; }
+.qty-ok { color:var(--mj-success-ink); font-weight:650; }

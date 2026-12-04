@@ -6,7 +6,7 @@ import { me } from "../session/state";
 import { useSessionView } from "../session/view";
 import MetricStrip from "./MetricStrip.vue";
 
-type Metric = [label: string, criteria?: string];
+type Metric = [label: string, criteria?: string, risk?: boolean];
 type Queue = [endpoint: string, metrics: Metric[]];
 const queues: Record<string, Queue> = {
   "/workbench/cases": [
@@ -15,14 +15,14 @@ const queues: Record<string, Queue> = {
       ["待处理", "pending"],
       ["等待用户", "waitingUser"],
       ["等待工厂", "waitingFactory"],
-      ["今日到期", "dueToday"],
+      ["今日到期", "dueToday", true],
     ],
   ],
   "/factory/profiles": [
     "factories",
     [
       ["正常工厂", "status=active"],
-      ["暂停服务", "status=suspended"],
+      ["暂停服务", "status=suspended", true],
       ["收付通正常"],
       ["今日新增", "createdToday"],
     ],
@@ -34,19 +34,19 @@ const queues: Record<string, Queue> = {
       ["已开通", "accountStatus=active"],
       ["审核中", "accountStatus=reviewing"],
       ["需补充资料", "accountStatus=need_action"],
-      ["已冻结", "accountStatus=frozen"],
+      ["已冻结", "accountStatus=frozen", true],
     ],
   ],
   "/fulfillment/issues": ["issues", [["待处理"], ["暂停履约"], ["继续履约留证"], ["今日到期"]]],
   "/fulfillment/risks": [
     "fulfillment-risks",
-    [["未处理风险", "status=pending"], ["受影响后续订单"], ["涉及 A 类 SN"], ["今日已解除"]],
+    [["未处理风险", "status=pending"], ["受影响后续订单", undefined, true], ["涉及 A 类 SN"], ["今日已解除"]],
   ],
   "/fulfillment/returns": [
     "return-checks",
     [
       ["12 小时预警", "status=warning"],
-      ["距自动关闭不足 24 小时"],
+      ["距自动关闭不足 24 小时", undefined, true],
       ["索赔已发起", "status=claim_submitted"],
       ["今日自动关闭"],
     ],
@@ -55,7 +55,7 @@ const queues: Record<string, Queue> = {
     "transport-expenses",
     [
       ["已提交待审核", "status=submitted"],
-      ["超预算记录", "overBudget=true"],
+      ["超预算记录", "overBudget=true", true],
       ["已退回补证", "status=returned"],
       ["今日核准"],
     ],
@@ -66,7 +66,7 @@ const queues: Record<string, Queue> = {
       ["已提交待审核", "status=submitted"],
       ["要求补证", "status=supplement_required"],
       ["等待用户确认", "status=waiting_user_response"],
-      ["用户已申诉", "status=user_appealed"],
+      ["用户已申诉", "status=user_appealed", true],
     ],
   ],
   "/fulfillment/receivables": [
@@ -78,7 +78,7 @@ const queues: Record<string, Queue> = {
     [
       ["今日高风险操作"],
       ["执行成功", "resultStatus=success"],
-      ["执行失败", "resultStatus=failed"],
+      ["执行失败", "resultStatus=failed", true],
       ["异常登录"],
     ],
   ],
@@ -140,5 +140,5 @@ watch(
 <template>
   <MetricStrip
     v-if="queue"
-    :items="queue[1].map(([label, key]) => ({ label, value: key ? result[key] : '未提供' }))" />
+    :items="queue[1].map(([label, key, risk]) => ({ label, risk, value: key ? result[key] : undefined }))" />
 </template>

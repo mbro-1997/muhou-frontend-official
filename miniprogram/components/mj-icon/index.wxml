@@ -1,0 +1,4 @@
+<view aria-hidden="true" class="icon {{name}}" style="width:{{size}}px;height:{{size}}px;color:{{color}};--mj-icon-size:{{size}}px">
+  <view wx:if="{{name==='card' || name==='plus' || name==='chevron'}}" class="shape"/>
+  <image wx:else src="/assets/icons/{{name}}.svg" mode="aspectFit" class="glyph{{color && color!=='currentColor'?' tinted':''}}"/>
+</view>

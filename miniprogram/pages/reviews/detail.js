@@ -1,3 +1,4 @@
+const { splitCaption } = require("../../services/business-caption");
 const successToast = require("../../services/success-toast");
 const { request } = require("../../services/http");
 const ui = require("../../services/trading-page");
@@ -11,7 +12,8 @@ require("../../session/page")({
     stars: [1, 2, 3, 4, 5],
     orderCaption: "",
     reviewerRole: "",
-    tagsOpen: false,
+    shortOrderTail: "",
+    ratingLabels: ["", "很不满意", "不满意", "一般", "满意", "非常满意"],
     selected: [],
     content: "",
     busy: false,
@@ -26,7 +28,8 @@ require("../../session/page")({
     const order = parent?.data.detail;
     const sameOrder = expected.includes(parent?.route) && order?.id === q.id;
     this.setData({ id: q.id || "", type: q.type || "",
-      orderCaption: sameOrder ? [order.factoryName, order.orderNo || order.number].filter(Boolean).join(" · ") : "" });
+      orderCaption: sameOrder ? order.factoryName || "" : "",
+      shortOrderTail: String((sameOrder && (order.orderNo || order.number)) || q.id || "").slice(-4) });
 
   },
   onShow() {
@@ -66,7 +69,13 @@ require("../../session/page")({
             const sources = await request("/api/me/service-sources?sourceType=" + encodeURIComponent(type) + "&sourceId=" + encodeURIComponent(id));
             if (!current()) return;
             const source = sources.items.find(row => row.source.sourceId === id && row.source.sourceType === type);
-            if (source) this.setData({ orderCaption: source.title });
+            if (source) {
+              const caption = splitCaption(source.title);
+              this.setData({
+                orderCaption: source.factoryName || (caption.tail ? "" : caption.name),
+                shortOrderTail: caption.tail || id.slice(-4),
+              });
+            }
           } catch (error) {
             if (!current()) return;
             this.setData({ captionError: error.message });
@@ -75,7 +84,7 @@ require("../../session/page")({
       }
       if (reviewId) {
         const review = await request("/api/me/order-reviews/" + reviewId);
-        if (current()) this.setData({ review });
+        if (current()) this.setData({ review, shortOrderTail: type ? this.data.shortOrderTail : String(review.businessOrderId || "").slice(-4) });
       }
     });
   },
@@ -90,7 +99,6 @@ require("../../session/page")({
   edit(e) {
     this.setData({ content: e.detail.value });
   },
-  toggleTags() { this.setData({ tagsOpen: !this.data.tagsOpen }); },
   tag(e) {
     if (this.data.busy) return;
     const name = e.currentTarget.dataset.name;
@@ -111,6 +119,8 @@ require("../../session/page")({
         tags: this.data.selected,
         content: this.data.content.trim() || null,
       });
+      if (this.data.type === "rental_order" && this.data.reviewerRole === "demander")
+        require("../../services/trading").revision.orders++;
       if (current()) {
         this.setData({ review });
         successToast("评价已提交");

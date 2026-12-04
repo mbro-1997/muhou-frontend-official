@@ -1,2 +1,7 @@
 @import "../../styles/trading.wxss";
 @import "../../styles/surfaces.wxss";
+
+@import "../../styles/renter-trade.wxss";
+
+.trade .progress-step { position: relative; margin-left: 6px; padding: 0 0 12px 14px; border-left: 2px solid var(--mj-line); }
+.trade .progress-step::before { position: absolute; left: -5px; top: 5px; content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mj-success-ink); }

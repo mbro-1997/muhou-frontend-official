@@ -1,1 +1,2 @@
+<wxs module="show" src="../../templates/display.wxs"/>
 <include src="../../templates/fulfillment.wxml"/>

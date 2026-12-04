@@ -1,17 +1,19 @@
+<wxs module="show" src="./display.wxs"/>
+<import src="./renter-trade.wxml"/>
 <template name="extensions">
   <view class="trade">
     <view wx:if="{{message}}" class="feedback">{{message}}<button bindtap="load">刷新</button></view>
-    <view wx:if="{{!items.length && !id && !message}}" class="section"><mj-loading wx:if="{{busy && !returnRefresh}}" label="正在读取"/><text wx:else>暂无延期申请</text></view>
-    <view wx:for="{{items}}" wx:key="id" class="section">
-      <view class="row"><text>{{item.orderNo}}</text><text class="badge">{{item.label}}</text></view>
-      <view>延期 {{item.extraDays}} 天 · 租金 ¥{{item.amount}}</view>
+    <view wx:if="{{!items.length && !id && !message}}"><mj-loading wx:if="{{busy && !returnRefresh}}" label="正在读取"/><block wx:else><template is="trade-empty" data="{{title:'暂无延期申请',note:factory?'收到租赁方的延期申请后，可在此审批。':'可在履约中的订单详情页发起延期试算并支付。',mark:'＋'}}"/></block></view>
+    <view wx:for="{{items}}" wx:key="id" class="mj-card section">
+      <view class="row"><text>{{'订单 #'+show.tail(item.orderNo)}}</text><mj-status-tag tone="warning" label="{{item.label}}"/></view>
+      <view wx:if="{{item.originalDueDate && item.requestedDueDate}}" class="date-change"><view>原归还日<text>{{item.originalDueDate}}</text></view><text class="badge">+{{item.extraDays}} 天 →</text><view>延期至<text>{{item.requestedDueDate}}</text></view></view><view>延期 {{item.extraDays}} 天 · 租金 ¥{{show.money(item.amount)}}</view>
       <button disabled="{{busy || pending}}" data-id="{{item.id}}" bindtap="open">查看延期申请</button>
     </view>
-    <view wx:if="{{total>15}}" class="section"><button bindtap="changePage" data-step="-1" disabled="{{busy || pending || page===1}}">上一页</button><button bindtap="changePage" data-step="1" disabled="{{busy || pending || page*15>=total}}">下一页</button></view>
+    <view wx:if="{{total>15}}" class="mj-card section"><button bindtap="changePage" data-step="-1" disabled="{{busy || pending || page===1}}">上一页</button><button bindtap="changePage" data-step="1" disabled="{{busy || pending || page*15>=total}}">下一页</button></view>
     <view wx:if="{{id && !detail && busy}}" class="blank"><mj-loading label="正在读取延期详情"/></view>
-    <view wx:if="{{detail}}" class="section">
-      <view class="heading">{{detail.label}}</view><view>{{detail.originalDueDate}} 延至 {{detail.requestedDueDate}}</view>
-      <view>延期租金 ¥{{detail.amount}}</view>
+    <view wx:if="{{detail}}" class="mj-card section">
+      <view class="heading">{{detail.label}}</view><view class="date-change"><view>原归还日<text>{{detail.originalDueDate}}</text></view><text class="badge">+{{detail.extraDays}} 天 →</text><view>延期至<text>{{detail.requestedDueDate}}</text></view></view>
+      <view>延期租金 ¥{{show.money(detail.amount)}}</view>
       <view wx:if="{{detail.deadline}}">工厂处理截止 {{detail.deadline}}</view>
       <view wx:if="{{detail.remark}}">申请说明　{{detail.remark}}</view>
       <view wx:if="{{detail.reason}}">处理原因　{{detail.reason}}</view>
@@ -20,10 +22,13 @@
       <block wx:else>
         <button wx:if="{{detail.actions.pay}}" class="primary" bindtap="act" data-action="pay" disabled="{{busy}}">支付延期租金</button>
         <button wx:if="{{detail.actions.cancel}}" bindtap="act" data-action="cancel" disabled="{{busy}}">取消延期并退款</button>
-        <button wx:if="{{detail.actions.approve}}" class="primary" bindtap="act" data-action="approve" disabled="{{busy}}">同意延期</button>
-        <block wx:if="{{detail.actions.reject}}"><input id="field-reason" adjust-position="{{false}}" always-embed placeholder="填写拒绝原因" maxlength="255" value="{{reason}}" bindinput="reason" disabled="{{busy}}"/><button bindtap="act" data-action="reject" disabled="{{busy}}">拒绝延期</button></block>
+        <input wx:if="{{detail.actions.reject}}" id="field-reason" adjust-position="{{false}}" always-embed placeholder="填写拒绝原因" maxlength="255" value="{{reason}}" bindinput="reason" disabled="{{busy}}"/>
+        <view wx:if="{{detail.actions.reject || detail.actions.approve}}" class="extension-actions">
+          <button wx:if="{{detail.actions.reject}}" class="reject" bindtap="act" data-action="reject" disabled="{{busy}}">拒绝延期</button>
+          <button wx:if="{{detail.actions.approve}}" class="primary" bindtap="act" data-action="approve" disabled="{{busy}}">同意延期</button>
+        </view>
       </block>
-      <navigator class="service-entry" url="/pages/service/index?type=extension_application&id={{id}}">咨询平台客服 ›</navigator>
+      <template is="trade-help" data="{{title:'联系平台客服',sourceUrl:'/pages/service/index?type=extension_application&id='+id}}"/>
     </view>
   </view>
 </template>

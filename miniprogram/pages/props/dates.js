@@ -18,7 +18,6 @@ require("../../session/page")({
     duration: 0,
     startLabel: "请选择",
     endLabel: "请选择",
-    message: "",
     canPrev: false,
     pendingCreate: false,
     week: ["一", "二", "三", "四", "五", "六", "日"],
@@ -109,14 +108,14 @@ require("../../session/page")({
     if (cell.reason) return hint(cell.reason);
     const { startDate, endDate } = this.data;
     if (!startDate || endDate || value < startDate) {
-      this.setData({ startDate: value, endDate: "", message: "" });
+      this.setData({ startDate: value, endDate: "" });
     } else {
-      this.setData({ endDate: value, message: "" });
+      this.setData({ endDate: value });
     }
     this.render();
   },
   reset() {
-    this.setData({ startDate: "", endDate: "", message: "" });
+    this.setData({ startDate: "", endDate: "" });
     this.render();
   },
   async recover() {
@@ -129,7 +128,7 @@ require("../../session/page")({
         success: () => successToast("清单已创建"),
         url: "/pages/checklist/detail?id=" + receipt.resourceId,
       });
-    });
+    }, { toastOnError: true });
     this.setData({ pendingCreate: planning.pending.has("create-checklist") });
   },
   async confirm() {
@@ -185,7 +184,7 @@ require("../../session/page")({
               endDate: this.data.endDate,
             }),
       });
-    });
+    }, { toastOnError: true });
     this.setData({ pendingCreate: planning.pending.has("create-checklist") });
   },
 });

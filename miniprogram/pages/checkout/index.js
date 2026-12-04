@@ -3,6 +3,7 @@ const api = require('../../services/trading'),
   ui = require('../../services/trading-page');
 // 每个城市按真实里程档排列。某车型缺档时不推算价格。
 function priceTables(sheet) {
+  const displayPrice = fen => api.money(fen).replace(/\.00$/, "");
   const cities = new Map();
   const vehicles = new Map(sheet.vehicles.map(vehicle => [vehicle.id, vehicle]));
   for (const rule of sheet.rules) {
@@ -15,9 +16,9 @@ function priceTables(sheet) {
     const row = city.rows.get(rule.vehicleTierId) || new Map();
     city.rows.set(rule.vehicleTierId, row);
     row.set(key, {
-      price: '¥' + api.money(rule.guideMinFen) + '–' + api.money(rule.guideMaxFen),
+      price: '¥' + displayPrice(rule.guideMinFen) + '–' + displayPrice(rule.guideMaxFen),
       basis: '含 ' + rule.includedDistanceMeter / 1000 + ' km',
-      extra: rule.extraKmFen == null ? '不支持超程' : '超程 ¥' + api.money(rule.extraKmFen) + '/km',
+      extra: rule.extraKmFen == null ? '不支持超程' : '超程 ¥' + displayPrice(rule.extraKmFen) + '/km',
     });
   }
   return Array.from(cities, ([cityCode, city]) => {
@@ -125,7 +126,7 @@ require('../../session/page')({
   address() {
     if (this.data.pending || this.data.busy) return;
     wx.navigateTo({
-      url: '/pages/address/index?select=1',
+      url: '/pages/address/index?select=1' + (this.data.address ? '&selectedId=' + encodeURIComponent(this.data.address.id) : ''),
       events: {
         addressSelected: (selected) => {
           this.selectedAddressId = selected.addressId;

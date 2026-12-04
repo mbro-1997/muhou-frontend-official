@@ -1,3 +1,4 @@
+const { displayMinute } = require('./display-time');
 const { hint } = require("./form-error");
 const successToast = require("./success-toast");
 const api = require('./trading');
@@ -10,7 +11,7 @@ const statuses = {
 };
 const refunds = {pending:'待提交退款',processing:'退款中',failed:'退款待处理',success:'退款已到账',cancelled:'退款已撤销'};
 function present(row) {
-  return {...row,label:statuses[row.extensionStatus],amount:api.money(row.rentFen),deadline:api.displayTime(row.factoryDeadlineAt),
+  return {...row,label:statuses[row.extensionStatus],amount:api.money(row.rentFen),deadline:displayMinute(row.factoryDeadlineAt),
     refundLabel:row.refund && refunds[row.refund.status],actions:Object.fromEntries(row.availableActions.map(a=>[a,true]))};
 }
 module.exports = function extensionPage(factory) {
@@ -25,7 +26,7 @@ module.exports = function extensionPage(factory) {
       const query='?page='+this.data.page+'&pageSize=15'+(this.data.orderId?'&orderId='+encodeURIComponent(this.data.orderId):'');
       const page=await api.get(endpoint+query);
       if(!current())return;
-      this.setData({items:page.items.map(present),total:Number(page.total)});
+      this.setData({items:page.items.map(row => present(row)),total:Number(page.total)});
     },
     async readDetail(id, current) {
       const row = await api.get(endpoint + '/' + id);

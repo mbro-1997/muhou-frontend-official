@@ -1,3 +1,4 @@
+const { hint } = require("../../services/form-error");
 const successToast = require("../../services/success-toast");
 const api = require("../../services/planning");
 const account = require("../../services/account");
@@ -90,10 +91,14 @@ Component({
     },
     create() {
       if (this.data.busy || this.opening) return;
+      if (this.data.rows.length >= 10) return hint(api.reasons.SCHEME_LIMIT_REACHED);
       this.opening = true;
       wx.navigateTo({
         url: "/pages/plan/create?skuId=" + this.data.prop.id,
         events: { schemeCreated: ({ id }) => { if (this.current()) this.select(id); } },
+        success: ({ eventChannel }) => {
+          if (this.current()) eventChannel?.emit("propPreview", this.data.prop);
+        },
         complete: () => { this.opening = false; },
       });
     },

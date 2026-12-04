@@ -1,3 +1,4 @@
+const { displayMinute } = require('./display-time');
 const { hint } = require("./form-error");
 const api = require('./trading'),
   ui = require('./trading-page');
@@ -55,6 +56,7 @@ module.exports = function (factory) {
           items: items.map(api.item),
           expenseVisible:detail.availableActions.includes('transport_expense'),settlementVisible:detail.availableActions.includes('view_settlement'),
           fulfillmentVisible: ["accepted", "fulfilling", "return_checking", "completed"].includes(detail.orderStatus),
+          canReportInUse: !factory && detail.displayStatus === 'renting' && detail.availableActions.includes('report_issue'),
           canExtend:detail.availableActions.includes('request_extension'),
           canAccept: detail.availableActions.includes('accept'),
           canReject: detail.availableActions.includes('reject'),
@@ -63,6 +65,13 @@ module.exports = function (factory) {
           rejecting: false,
         });
       });
+    },
+    copyNumber() {
+      const number = this.data.detail && this.data.detail.orderNo;
+      if (number) wx.setClipboardData({ data: number });
+    },
+    toggleExtension() {
+      this.setData({ extensionOpen: !this.data.extensionOpen });
     },
     changeExtensionDays(event) {
       this.setData({ extensionDays: event.detail.value, extensionQuote: null });
@@ -82,7 +91,7 @@ module.exports = function (factory) {
             orderVersion:quote.orderVersion,extraDays:quote.extraDays,
             dueDate: quote.requestedDueDate,
             amount: api.money(quote.rentFen),
-            deadline: api.displayTime(quote.latestPaidAt),
+            deadline: displayMinute(quote.latestPaidAt),
           } });
       });
     },
@@ -141,6 +150,7 @@ module.exports = function (factory) {
     },
     cancelQuote() {
       return ui.act(this, async (current) => {
+        const displayMoney = fen => factory ? api.money(fen) : api.money(fen).replace(/\.00$/, "");
         const quote = await api.post(endpoint + '/' + this.data.id + '/cancel-quote', {
           expectedVersion: this.data.detail.version,
         });
@@ -148,11 +158,11 @@ module.exports = function (factory) {
           this.setData({
             quote: {
               ...quote,
-              deduction: api.money(quote.deductionFen),
-              rent: api.money(quote.rentRefundFen),
-              deposit: api.money(quote.depositRefundFen),
-              freight: api.money(quote.freightRefundFen),
-              total: api.money(quote.totalRefundFen),
+              deduction: displayMoney(quote.deductionFen),
+              rent: displayMoney(quote.rentRefundFen),
+              deposit: displayMoney(quote.depositRefundFen),
+              freight: displayMoney(quote.freightRefundFen),
+              total: displayMoney(quote.totalRefundFen),
             },
             reason: '',
             rejecting: false,

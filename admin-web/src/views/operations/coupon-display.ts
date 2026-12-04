@@ -1,3 +1,4 @@
+import { formatField, formatYuan } from "../../utils/format";
 export type Row = Record<string, string | number | string[] | null>;
 export const pages = {
   templates: {
@@ -65,17 +66,23 @@ export const labels: Record<string, string> = {
   version: "版本",
 };
 export const enums: Record<string, Record<string, string>> = {
+  reasonCode: { NO_ACTIVE_RULE: "当前无启用中的奖励规则", ALREADY_GRANTED: "已发放过同类首次奖励", ROLE_NOT_ELIGIBLE: "身份不符合发放条件", ACCOUNT_RESTRICTED: "账号受限" },
   mode: { selected_users: "指定租赁方", all_users: "全部有效租赁方" },
   couponStatus: {
     unused: "未使用",
     available: "可使用",
     locked: "已锁定",
     used: "已使用",
+    returned: "已退回",
     expired: "已过期",
     invalid: "已作废",
     invalidated: "已作废",
   },
   issueSourceType: {
+    manual_operation: "人工发放",
+    event_reward: "事件奖励",
+    conditional_claim: "按条件领取",
+    admin_compensation: "后台补偿",
     activity_claim: "活动领取",
     admin_distribution: "后台发放",
     initial_reward: "首次奖励",
@@ -123,16 +130,17 @@ export function cell(row: Row, key: string) {
         ? "优惠未提供"
         : percentage
         ? Number(value) / 100 + "% 租金减免"
-        : "减 ¥" + Number(value) / 100;
+        : "减 ¥" + formatYuan(Number(value));
     return (
       offer +
       " · " +
-      (row.thresholdRentAmountFen == null ? "门槛未提供" : "满 ¥" + Number(row.thresholdRentAmountFen) / 100)
+      (row.thresholdRentAmountFen == null ? "门槛未提供" : "满 ¥" + formatYuan(Number(row.thresholdRentAmountFen)))
     );
   }
   return show(key, row[key]);
 }
 export function show(k: string, v: Row[string]) {
   if (k === "discountRateBps" && typeof v === "number") return v + " BP（租金减免 " + v / 100 + "%）";
-  return enums[k]?.[String(v)] ?? (Array.isArray(v) ? v.join("、") : v ?? "—");
+  if (v != null && enums[k]) return enums[k][String(v)] ?? "其他业务取值";
+  return (Array.isArray(v) ? v.map(formatField).join("、") : typeof v === "string" ? formatField(v) : v ?? "—");
 }

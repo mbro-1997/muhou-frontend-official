@@ -1,8 +1,9 @@
+const { days: rentalDays } = require('./rental-calendar');
 const { rentReduction } = require('./coupon-benefit');
 const http = require('./http');
 const session = require('../session/storage');
 const planning = require('./planning');
-const { displayTime } = require('./display-time');
+const { displayTime, displayDay, displayMinute } = require('./display-time');
 // 私有意图仅保留在当前身份的内存中，支付参数、地址和报价不进持久缓存。
 const pending = new Map();
 const revision = { value: 0, orders: 0, wallet: 0 };
@@ -21,13 +22,13 @@ function checkListCard(kind, id, value) {
   const routes = kind === 'orders' ? ['pages/orders/index', 'pages/factory/orders', 'pages/home/index'] : ['pages/coupons/index'];
   if (!list || !routes.includes(list.route)) return;
   const rows = list.route === "pages/home/index" ? list.data.tradeOrders : list.data.items;
-  const row = rows?.find(item => item.id === id);
+  const row = rows?.find(item => item.id === id && (!item.recordType || item.recordType === 'rental_order'));
   if (!row) return;
   if (!value) {
     // 详情明确不可访问时立即移除该卡，返回列表再向服务端核对总数和排序。
     require('../navigation/state').forget(list);
     const field = list.route === 'pages/home/index' ? 'tradeOrders' : 'items';
-    list.setData({ [field]: rows.filter(item => item.id !== id) });
+    list.setData({ [field]: rows.filter(item => item !== row) });
     revision[kind]++;
     return;
   }
@@ -195,7 +196,7 @@ function route(value) {
         factory_assisted_call: '工厂协助叫车',
         user_return: '自行归还',
         factory_pickup: '工厂上门取回',
-      }[value.serviceMode] || value.serviceMode,
+      }[value.serviceMode] || '配送方式待确认',
     vehicleTierNameText: value.vehicleTierName ?? '',
     prepaid: planning.money(value.prepaidFen),
     distance: value.distanceMeter == null ? '' : (value.distanceMeter / 1000).toFixed(2),
@@ -211,10 +212,20 @@ function group(value) {
     return: route(value.return),
   };
 }
+function orderTone(status) {
+  if (['completed', 'return_closed'].includes(status)) return 'done';
+  if (['pending_accept', 'pending_outbound', 'accepted', 'pending_payment'].includes(status)) return 'pending';
+  if (['renting', 'fulfilling', 'pending_receipt', 'receipt_checking', 'return_in_transit', 'return_checking'].includes(status)) return 'renting';
+  return 'alert';
+}
 function order(value) {
+  const listDeadline = displayMinute(value.acceptDeadlineAt);
   return {
     ...value,
-    label: labels[value.displayStatus] || value.displayStatus,
+    label: labels[value.displayStatus] || '状态待核实',
+    rentalDays: rentalDays(value.startDate, value.endDate),
+    listDeadline, shortDeadline: /^\d{4}-/.test(listDeadline) ? listDeadline.slice(5) : listDeadline,
+    tone: orderTone(value.displayStatus),
     terminationRefund: value.displayStatus === 'terminated' ? ({
       processing:'退款中', failed:'退款待处理', partial_refunded:'已部分退款', full_refunded:'已全额退款'
     }[value.refundStatus] || '') : '',
@@ -230,10 +241,11 @@ function order(value) {
 function coupon(value) {
   return {
     ...value,
-    label: labels[value.status] || value.status,
-    validFromText: displayTime(value.validFrom),
-    validUntilText: displayTime(value.validUntil),
-    returnedAtText: displayTime(value.returnedAt),
+    label: labels[value.status] || "状态待核实",
+    faceValue: planning.money(value.faceAmountFen),
+    validFromText: displayDay(value.validFrom),
+    validUntilText: displayDay(value.validUntil),
+    returnedAtText: displayMinute(value.returnedAt),
     value:
       value.type === 'fixed_amount'
         ? '¥' + planning.money(value.faceAmountFen)

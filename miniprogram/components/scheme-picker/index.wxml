@@ -1,7 +1,7 @@
 <view class="mask" bindtap="close" catchtouchmove="noop"></view>
 <view class="sheet" aria-role="dialog" aria-label="加入方案">
-  <view class="head"><text>加入方案</text><button class="close" bindtap="close" disabled="{{saving}}" aria-label="关闭">×</button></view>
-  <view class="desc">{{target?'确认本次加入的数量':'请选择要加入的方案，也可以直接新建方案。'}}</view>
+  <view class="head scheme-head"><text>加入方案</text><button class="close" bindtap="close" disabled="{{saving}}" aria-label="关闭">×</button></view>
+  <view class="sheet-desc">{{target?'确认本次加入的数量':'请选择要加入的方案，也可以直接新建方案。'}}</view>
   <view class="summary">
     <view class="thumb"><public-prop-image wx:if="{{prop.cover}}" image="{{prop.cover}}" sku-id="{{prop.id}}" lazy="{{false}}" active="{{true}}"/><text wx:else class="no-img">暂无图片</text></view>
     <view class="copy"><view class="name">{{prop.name}}</view><view class="meta">¥{{prop.price}}/天 · {{prop.category}}</view></view>
@@ -18,11 +18,11 @@
   <scroll-view wx:elif="{{rows.length}}" scroll-y class="list">
     <view wx:for="{{rows}}" wx:key="id" class="option"><view class="copy"><view class="name">{{item.name}}</view><view class="meta">{{item.quantityTotal}} 件道具 · 编辑中</view></view><button class="join" disabled="{{busy}}" data-id="{{item.id}}" bindtap="choose">加入</button></view>
   </scroll-view>
-  <view wx:elif="{{!message}}" class="empty"><mj-loading wx:if="{{busy}}" label="正在读取方案"/><text wx:else>暂无编辑中的方案</text></view>
+  <block wx:elif="{{!message}}"><view wx:if="{{busy}}" class="empty"><mj-loading label="正在读取方案"/></view><mj-empty wx:else title="暂无编辑中的方案"/></block>
   <view wx:if="{{message}}" class="error">{{message}} <text wx:if="{{!target}}" bindtap="load">重新读取</text></view>
   <view class="actions"><button class="secondary" disabled="{{saving}}" bindtap="back">{{target?'重新选择':'取消'}}</button>
     <button wx:if="{{recovery}}" class="primary" disabled="{{busy}}" bindtap="recover">查询原加入结果</button>
     <button wx:elif="{{target}}" class="primary" disabled="{{busy || !total}}" bindtap="submit" loading="{{saving}}">确认加入</button>
-    <button wx:else class="primary" disabled="{{busy || message || rows.length >= 10}}" bindtap="create">{{rows.length >= 10?'编辑中方案已满':'新建方案'}}</button>
+    <button wx:else class="primary" disabled="{{busy || message}}" bindtap="create">新建方案</button>
   </view>
 </view>

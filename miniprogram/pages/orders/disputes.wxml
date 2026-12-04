@@ -1,3 +1,5 @@
+<import src="../../templates/renter-trade.wxml"/>
+<wxs module="show" src="../../templates/display.wxs"/>
 <include src="../../templates/disputes.wxml"/>
 
-<navigator wx:if="{{id}}" url="/pages/service/index?type={{kind==='claims'?'claim':kind==='arbitrations'?'arbitration_case':'compensation_receivable'}}&id={{id}}">咨询平台客服 ›</navigator>
+<view class="trade dispute-help" wx:if="{{id}}"><template is="trade-help" data="{{title:'联系平台客服',sourceUrl:'/pages/service/index?type='+(kind==='claims'?'claim':kind==='arbitrations'?'arbitration_case':'compensation_receivable')+'&id='+id}}"/></view>

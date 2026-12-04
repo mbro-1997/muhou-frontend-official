@@ -1,1 +1,14 @@
-@import "common.wxss";
+@import "onboarding.wxss";
+.audit-head,.record-copy { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+
+.audit-head .approved { background:var(--mj-success-bg); color:var(--mj-ink); }
+.audit-head .pending { background:var(--mj-brand-soft); color:var(--mj-brand-ink); }
+.audit-head .rejected,.audit-reason { background:var(--mj-danger-bg); color:var(--mj-danger-ink); }
+.audit-reason { padding:12px; border-radius:12px; margin-bottom:10px; font-size:13px; }
+.record-copy text { font-family:monospace; }
+.contact-card button,.contact-card navigator { text-align:left; }
+.onboarding .contact-card button { justify-content:flex-start; width:100%; min-height:34px; padding:0; margin:0; background:transparent; font-weight:700; }
+.contact-card navigator { margin-top:4px; font-size:12px; color:var(--mj-muted); }
+
+.audit-photos { margin-top:8px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.audit-photos .mj-btn-compact { width:100%; min-height:34px; background:var(--mj-soft); border:1px solid var(--mj-line); font-weight:600; }

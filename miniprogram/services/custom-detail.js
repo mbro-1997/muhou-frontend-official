@@ -1,7 +1,8 @@
 const { hint, ValidationError } = require("./form-error");
 const successToast = require("./success-toast");
 const yuanToFen = require("./yuan-input");
-const { displayTime } = require("./display-time");
+const { shortNumber } = require("./business-caption");
+const { displayMinute, displaySecond, displayDay } = require("./display-time");
 const c = require("./custom"),
   ui = require("./trading-page"),
   trade = require("./trading");
@@ -77,36 +78,45 @@ function quoteTerms(d) {
     remark: null,
   };
 }
-function presentation(d) {
+function presentation(d, factory) {
+  const time = factory ? displayMinute : displaySecond;
+  const money = value => factory ? c.money(value) : c.money(value).replace(/\.00$/, '');
+  const present = row => ({ ...c.display(row), label: c.labels[row.state] || "状态待确认" });
   const quotes = (d.quotes || (d.quote ? [d.quote] : [])).map((q) => ({
-    ...c.display(q),
-    validUntilText: displayTime(q.validUntil),
-    goods: c.money(q.goodsFen),
-    freight: c.money(q.terms.freightFen),
+    ...present(q),
+    amount: q.totalFen == null ? "" : money(q.totalFen),
+    validUntilText: factory ? displayMinute(q.validUntil) : displayDay(q.validUntil),
+    goods: money(q.goodsFen),
+    freight: money(q.terms.freightFen),
     terms: {
       ...q.terms,
       items: q.terms.items.map((i) => ({
         ...i,
-        price: c.money(i.unitPriceFen),
+        price: money(i.unitPriceFen),
       })),
     },
   }));
   return {
-    ...c.display(d),
+    ...present(d),
+    factoryHeading: { submitted:"待工厂评估", factory_reviewing:"编辑并发布报价", producing:"定制生产与交付",
+      user_revision_requested:"调整定制报价", ready_for_delivery:"定制生产与交付" }[d.state] || c.labels[d.state] || "定制业务",
+    shortNumber: shortNumber(d.number || d.id),
+    paymentNumber: shortNumber(d.payment?.paymentNo),
     quotes,
-    budgetText: d.form?.budgetRangeFen?.map(v => v == null ? "不限" : "¥" + c.money(v)).join(" 至 "),
-    responseTime: displayTime(d.responseDeadlineAt),
-    productionTime: displayTime(d.productionStartedAt),
-    acceptanceTime: displayTime(d.acceptanceDeadlineAt),
+    budgetText: d.form?.budgetRangeFen?.map(v => v == null ? "不限" : "¥" + money(v)).join(" 至 "),
+    responseTime: time(d.responseDeadlineAt),
+    productionTime: time(d.productionStartedAt),
+    acceptanceTime: time(d.acceptanceDeadlineAt),
     pickupPending: (d.deliveries || []).some(row => row.id === d.currentDeliveryId && row.state === "awaiting_pickup_confirmation"),
-    refundAmount: c.money(d.refundedFen || 0),
+    refundAmount: money(d.refundedFen || 0),
     payLabel: c.labels[d.payment?.status],
-    extensions: (d.extensions || []).map(c.display),
-    deliveries: (d.deliveries || []).map(row => ({ ...c.display(row), deliveryTime: displayTime(row.pickupRegisteredAt || row.deliveredAt) })),
+    extensions: (d.extensions || []).map(present),
+    deliveries: (d.deliveries || []).map(row => ({ ...present(row), deliveryTime: time(row.pickupRegisteredAt || row.deliveredAt) })),
     afterSales: (d.afterSales || []).map((s) => ({
-      ...c.display(s),
-      goods: c.money(s.goodsRefundFen),
-      freight: c.money(s.freightRefundFen),
+      ...present(s),
+      refundNumber: shortNumber(s.refundId),
+      goods: money(s.goodsRefundFen),
+      freight: money(s.freightRefundFen),
     })),
   };
 }
@@ -201,7 +211,7 @@ module.exports = (factory) =>
       this.setData({
         refunds: refunds.map((r) => ({
           ...r,
-          amount: c.money(r.totalFen),
+          amount: factory ? c.money(r.totalFen) : c.money(r.totalFen).replace(/\.00$/, ""),
           label: {
             pending: "待退款",
             processing: "退款中",
@@ -218,7 +228,14 @@ module.exports = (factory) =>
         d.state === "submitted" &&
         Date.parse(d.responseDeadlineAt) <= Date.now();
       this.setData({
-        detail: presentation(d),
+        detail: presentation(d, factory),
+        stage: this.data.kind === "orders" || d.orderId ? 2 : d.state === "draft" ? 0 : 1,
+        primaryAction: (factory ? ["startCustomReview", "publishCustomQuote", "saveCustomQuote",
+          "registerCustomPickup", "deliverCustomOrder", "dispatchCustomDelivery", "readyCustomDelivery",
+          "startCustomProduction", "submitCustomExtension", "startAfterSaleHandling", "saveCustomExtension"]
+          : ["acceptCustomQuote", "acceptCustomDelivery", "confirmCustomPickup",
+          "submitCustomRequirement", "launchCustomPayment", "requestExpiredRequote",
+          "getCustomPayment", "saveCustomDraft"]).find(k => d.allowedActions.includes(k)) || "",
         buttons,
         overdueReview,
         needsSupport:
@@ -249,7 +266,7 @@ module.exports = (factory) =>
         if (cur())
           this.setData({
             report: { ...response, id: sale.id, version: sale.version,
-              items: response.items.map(row => ({ ...row, timeText: displayTime(row.at) })) },
+              items: response.items.map(row => ({ ...row, timeText: displaySecond(row.at) })) },
             reportText: "",
             reportFiles: [],
             active: "",
@@ -311,7 +328,7 @@ module.exports = (factory) =>
         return ui.act(this, async (cur) => {
           const p = await c.get(this.root() + "/payment");
           if (cur())
-            this.setData({ payment: p, active: k, actionLabel: actions[k][0] });
+            this.setData({ payment: p, activePaymentNumber: shortNumber(p?.payment?.paymentNo), active: k, actionLabel: actions[k][0] });
         });
       const existing = d.extensions.find((x) => x.state === "draft"),
         initial =
@@ -340,9 +357,14 @@ module.exports = (factory) =>
         requestedSolutionIndex: solutions.indexOf(editor.requestedSolution),
         terms,
         actionLabel: actions[k][0],
+        confirmLabel: actions[k][0].startsWith("确认") ? actions[k][0] : "确认" + actions[k][0],
         formVersion: d.version,
         message: "",
       });
+    },
+    copyNumber(e) {
+      const number = e.currentTarget.dataset.number;
+      if (number) wx.setClipboardData({ data: String(number) });
     },
     closeEditor() {
       if (!this.data.busy) this.setData({ active: "" });

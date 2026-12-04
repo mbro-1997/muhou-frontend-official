@@ -1,2 +1,11 @@
 @import "../../styles/trading.wxss";
 @import "../../styles/surfaces.wxss";
+@import "../../styles/renter-trade.wxss";
+
+.factory-order .hero { background: linear-gradient(130deg, var(--mj-brand-soft), var(--mj-canvas)); }
+.factory-order .lease-summary { margin: 0; padding: 14px; font-size: 13px; }
+.factory-order .lease-dates { margin-top: 4px; font-size: 16px; font-weight: 750; }
+.entry-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.factory-order .entry-grid button { width: 100%; min-width: 0; padding: 6px 2px; font-size: 13px; white-space: nowrap; border-radius: var(--mj-card-radius); }
+.factory-order .entry-link { width: 100%; margin: 10px 0 0; border-radius: 999px; }
+.factory-order .reject { color: var(--mj-danger-ink); border: 1px solid var(--mj-danger-border); background: var(--mj-canvas); }

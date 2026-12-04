@@ -51,7 +51,7 @@ module.exports = function (kind) {
     async load() {
       if (this.data.busy) return;
       const round = (this.round = (this.round || 0) + 1);
-      await ui.run(this, async () => {
+      return ui.run(this, async () => {
         const detail = await api.get("/api/me/" + kind + "/" + this.data.id);
         if (round !== this.round) return;
         if (detail.actions && detail.actions.canEdit === false) ui.clearDraft(this);
@@ -85,6 +85,7 @@ module.exports = function (kind) {
         }
         ui.replaceItems(this, rows);
         ui.dirty(this, false);
+        return true;
       });
     },
     async refresh() {
@@ -125,6 +126,9 @@ module.exports = function (kind) {
       if (plan) this.savedScheme.edit(this.data.items[index]);
       this.editStatus();
     },
+    finishQuantities() {
+      this.data.items.forEach((_, index) => finishQuantity(this, index));
+    },
     finishChecklistQuantity(e) {
       const { index, id } = e.currentTarget.dataset;
       if (this.data.items[index]?.id === id) finishQuantity(this, index);
@@ -150,18 +154,11 @@ module.exports = function (kind) {
       this.setData({ items: this.data.items.filter((_, i) => i !== index) });
       this.editStatus();
     },
-    move(e) {
-      if (this.data.busy) return;
-      const index = Number(e.currentTarget.dataset.index),
-        to = index + Number(e.currentTarget.dataset.delta);
-      if (to < 0 || to >= this.data.items.length) return;
-      const items = this.data.items.slice();
-      [items[index], items[to]] = [items[to], items[index]];
-      if (plan) this.savedScheme.move(items, index, to);
-      this.setData({ items });
-      this.editStatus();
+    save() {
+      return this.saveChanges(true);
     },
-    async save() {
+    async saveChanges(notify) {
+      const round = this.round;
       let saved = false;
       await ui.run(this, async () => {
         let body;
@@ -170,7 +167,7 @@ module.exports = function (kind) {
           body = { actions: this.savedScheme.actions() };
           if (!body.actions.length) { ui.dirty(this, false); return; }
         } else {
-          this.data.items.forEach((item, index) => finishQuantity(this, index));
+          this.finishQuantities();
           const items = this.data.items.map(item => {
             const quantity = Number(item.quantity);
             if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 2147483647)
@@ -186,11 +183,14 @@ module.exports = function (kind) {
           "/api/me/" + kind + "/" + this.data.id + (plan ? "/update" : "/save"),
           body,
         );
+        if (round !== this.round) return;
         if (plan) this.savedScheme.commit();
         ui.dirty(this, false);
         saved = true;
       });
-      if (saved) { successToast("已保存"); await this.load(); }
+      if (!saved) return false;
+      if (notify) successToast("已保存");
+      return this.load();
     },
     async recover() {
       let recovered = false;
@@ -257,18 +257,6 @@ module.exports = function (kind) {
         return { title: this.data.detail.name, path: "/pages/plan/share?token=" + this.data.shareToken };
       return { title: "幕间", path: "/pages/home/index" };
     },
-    copyShareLink() {
-      if (!this.data.shareReady || !this.data.shareToken) return;
-      const baseUrl = require("../config/environment").baseUrl;
-      if (!/^https?:\/\//.test(baseUrl)) {
-        wx.showToast({title: "分享地址未配置", icon: "none"});
-        return;
-      }
-      wx.setClipboardData({
-        data: baseUrl.replace(/\/$/, "") + "/share/scheme.html?token=" + encodeURIComponent(this.data.shareToken),
-        fail: () => wx.showToast({title: "复制失败，请重试", icon: "none"}),
-      });
-    },
     export() {
       if (this.data.dirty) {
         hint("请先保存内容，再导出。");
@@ -328,18 +316,6 @@ module.exports = function (kind) {
           "&expectedVersion=" +
           this.data.detail.version,
       });
-    },
-    submit() {
-      if(this.data.dirty){hint("请先保存清单修改，再进入配送结算。");return;}
-      if(this.data.detail.currentCheckoutBatchId){wx.navigateTo({url:"/pages/payment/index?id="+this.data.detail.currentCheckoutBatchId});return;}
-      const { submission } = this.data.detail;
-      if (!submission.canSubmit) return hint(this.data.reason || "当前清单暂不能提交，请核对状态。");
-      if (Date.now() >= Date.parse(submission.closesAt)) {
-        const reason = api.reasons.RENTAL_WINDOW_CLOSED;
-        this.setData({ reason, "detail.submission.reasonCode": "RENTAL_WINDOW_CLOSED", "detail.submission.canSubmit": false });
-        return hint(reason);
-      }
-      wx.navigateTo({url:"/pages/checkout/index?id="+this.data.id});
     },
     inaccessible(e) {
       this.onPrivateAccessLost();

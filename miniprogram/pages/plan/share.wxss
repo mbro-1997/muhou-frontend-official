@@ -2,3 +2,14 @@
 @import "../../styles/surfaces.wxss";
 .planning .item-main { align-items:center; }
 .planning .picture { width:56px; height:56px; flex:none; }
+
+.shared-plan .share-banner { padding: 14px 16px; border-radius: 14px; background: linear-gradient(135deg, var(--mj-ink), var(--mj-ink)); color: var(--mj-paper); margin-bottom: 10px; }
+.share-banner > text { font-size: 11px; font-weight: 700; color: var(--mj-brand); display: block; }
+.share-banner .intro { font-size: 18px; font-weight: 800; margin-top: 3px; }
+.shared-plan .notice { padding: 11px 13px; border-radius: 12px; background: var(--mj-success-bg); color: var(--mj-success-ink); font-size: 12px; line-height: 1.55; }
+
+.shared-plan .footer .primary { border-radius:999px; }
+
+.shared-plan .stats { margin:12px 0 0; gap:8px; }
+.shared-plan .stats view { flex:1; min-width:0; padding:8px 9px; border-radius:9px; background:var(--mj-soft); }
+.shared-plan .stats text:last-child { margin:0; color:var(--mj-ink); font-size:14px; font-weight:700; }

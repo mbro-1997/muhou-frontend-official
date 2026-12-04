@@ -1,0 +1,10 @@
+@import "../../styles/button-alignment.wxss";
+
+:host { display:block; }
+.empty-state { padding:26px var(--mj-edge); border:1px solid var(--mj-line); border-radius:var(--mj-card-radius); background:var(--mj-paper); color:var(--mj-muted); text-align:center; }
+.title { font-weight:650; color:var(--mj-ink); margin-top:var(--mj-space-2); }
+.description { margin-top:var(--mj-space-1); line-height:1.55; }
+.primary-action,.secondary-action { width:auto; margin:var(--mj-space-3) auto 0; min-height:var(--mj-tap); font-size:var(--mj-body-size); border-radius:var(--mj-pill-radius); }
+.primary-action { background:var(--mj-brand); color:var(--mj-ink); }
+.secondary-action { background:transparent; color:var(--mj-ink-sub); }
+.primary-action::after,.secondary-action::after { border:0; }

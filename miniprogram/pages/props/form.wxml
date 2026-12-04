@@ -1,4 +1,3 @@
-<view class="navigation-return" wx:if="{{!nativeBackAvailable}}" bindtap="navigationBack">‹ 返回</view>
 <view class="prop-page" bindtouchstart="activity">
   <view class="feedback error" wx:if="{{loadError}}">{{loadError}}</view>
   <view class="feedback" wx:elif="{{locked}}">当前状态不能修改。请返回资料页查看审核状态。</view>
@@ -9,15 +8,20 @@
     <view class="section-title">{{mode==='edit'?'编辑免审资料':'基础信息'}}</view>
     <block wx:if="{{mode!=='edit'}}">
       <view class="form-row">
-        <label>道具名称 *</label>
+        <label>道具名称 <text class="required">*</text></label>
         <input id="field-propName" value="{{fields.propName}}" data-key="propName" bindinput="input" maxlength="128" disabled="{{busy||locked}}"/>
       </view>
       <view wx:if="{{mode!=='update'}}" class="form-row">
-        <list-filters quiet="{{returnRefresh}}" filters="{{assetTypes}}" values="{{ {assetType:assetType} }}" disabled="{{busy || locked || !!id}}" bindselectfilter="chooseType"/>
+        <label>资产类型 <text class="required">*</text></label>
+        <view class="type-grid">
+          <button wx:for="{{assetTypes}}" wx:key="code" class="type-choice {{assetType===item.code?'selected':''}}" disabled="{{busy || locked || !!id}}" data-value="{{item.code}}" bindtap="chooseType">
+            <view class="type-title">{{item.label}}</view><view class="type-note">{{item.note}}</view>
+          </button>
+        </view>
       </view>
     </block>
     <view wx:if="{{mode!=='update'}}" class="form-row">
-      <label>风格 *</label>
+      <label>风格（最多选 3 项） <text class="required">*</text></label>
       <view wx:if="{{styleOpen}}" class="mj-dropdown-dismiss" catchtap="toggleStyles">
       </view>
       <view class="form-style-field mj-dropdown-anchor {{styleOpen?'mj-dropdown-open':''}}">
@@ -35,15 +39,15 @@
           </view>
         </scroll-view>
       </view>
-      <view class="muted">最多3项；特殊资产须单选。停用原项可保留，新增不可选。</view>
+      <view class="muted">特殊资产须单选，已停用的原风格可保留。</view>
     </view>
     <view class="field-grid two">
       <view wx:if="{{mode!=='update'}}" class="form-row">
-        <label>类型 *</label>
+        <label>类型 <text class="required">*</text></label>
         <dict-select range="{{options.types}}" value="{{typeIndex}}" range-key="label" data-key="typeCode" data-group="types" bindchange="select" disabled="{{busy||locked}}" display="{{typeLabel}}" quiet="{{returnRefresh}}"/>
       </view>
       <view wx:if="{{mode!=='edit'}}" class="form-row">
-        <label>是否阻燃 *</label>
+        <label>是否阻燃 <text class="required">*</text></label>
         <dict-select range="{{options.fireResistance}}" value="{{fireIndex}}" range-key="label" data-key="fireResistantCode" data-group="fireResistance" bindchange="select" disabled="{{busy||locked}}" display="{{fireLabel}}" quiet="{{returnRefresh}}"/>
       </view>
     </view>
@@ -52,41 +56,41 @@
     <view class="section-title">规格参数</view>
     <block wx:if="{{mode!=='edit'}}">
       <view class="form-row">
-        <label>尺寸描述 *</label>
+        <label>尺寸描述 <text class="required">*</text></label>
         <input disabled="{{busy || locked}}" id="field-sizeDesc" value="{{fields.sizeDesc}}" data-key="sizeDesc" bindinput="input" maxlength="128"/>
       </view>
       <view class="field-grid">
         <view class="form-row">
-          <label>长 cm *</label>
+          <label>长 cm <text class="required">*</text></label>
           <input disabled="{{busy || locked}}" id="field-lengthCm" type="digit" value="{{fields.lengthCm}}" data-key="lengthCm" bindinput="input"/>
         </view>
         <view class="form-row">
-          <label>宽 cm *</label>
+          <label>宽 cm <text class="required">*</text></label>
           <input disabled="{{busy || locked}}" id="field-widthCm" type="digit" value="{{fields.widthCm}}" data-key="widthCm" bindinput="input"/>
         </view>
         <view class="form-row">
-          <label>高 cm *</label>
+          <label>高 cm <text class="required">*</text></label>
           <input disabled="{{busy || locked}}" id="field-heightCm" type="digit" value="{{fields.heightCm}}" data-key="heightCm" bindinput="input"/>
         </view>
       </view>
       <view class="field-grid two">
         <view class="form-row">
-          <label>材质 *</label>
+          <label>材质 <text class="required">*</text></label>
           <input disabled="{{busy || locked}}" id="field-materialDesc" value="{{fields.materialDesc}}" data-key="materialDesc" bindinput="input" maxlength="128"/>
         </view>
         <view class="form-row">
-          <label>重量 kg *</label>
+          <label>重量 kg <text class="required">*</text></label>
           <input disabled="{{busy || locked}}" id="field-weightKg" type="digit" value="{{fields.weightKg}}" data-key="weightKg" bindinput="input"/>
         </view>
       </view>
       <view class="form-row">
-        <label>包装体积系数 *</label>
+        <label>包装体积系数 <text class="required">*</text></label>
         <input disabled="{{busy || locked}}" id="field-packaging" type="digit" value="{{packaging}}" data-key="packaging" bindinput="value" placeholder="如 1.20，按实际包装填写"/>
         <view class="muted">仅用于估算包装后体积，审核通过后生效；旧资料未知时请补充。</view>
       </view>
     </block>
     <view wx:if="{{mode!=='update'}}" class="form-row">
-      <label>运输建议 *</label>
+      <label>运输建议 <text class="required">*</text></label>
       <textarea disabled="{{busy || locked}}" id="field-transportSuggestion" value="{{fields.transportSuggestion}}" data-key="transportSuggestion" bindinput="input" maxlength="255"/>
     </view>
   </view>
@@ -95,22 +99,22 @@
       <view class="section-title">{{mode==='update'?'价格':'价格与初始库存'}}</view>
       <view class="field-grid two">
         <view class="form-row">
-          <label>租金 元/天 *</label>
+          <label>租金 元/天 <text class="required">*</text></label>
           <input disabled="{{busy || locked}}" id="field-rent" type="digit" value="{{rent}}" data-key="rent" bindinput="value"/>
         </view>
         <view class="form-row">
-          <label>押金 元 *</label>
+          <label>押金 元 <text class="required">*</text></label>
           <input disabled="{{busy || locked}}" id="field-deposit" type="digit" value="{{deposit}}" data-key="deposit" bindinput="value"/>
         </view>
       </view>
       <view wx:if="{{mode!=='update'}}" class="form-row">
-        <label>初始数量 *</label>
+        <label>初始数量 <text class="required">*</text></label>
         <input disabled="{{busy || locked}}" id="field-initialQuantity" type="number" value="{{initialQuantity}}" data-key="initialQuantity" bindinput="value"/>
       </view>
       <view wx:if="{{mode!=='update'}}" class="muted">{{assetType==='A_ASSET'?'审核通过后生成实物与标签，贴标确认后进入可租库存。':'审核通过后登记数量库存，扫码只确认识别。'}}</view>
     </view>
     <view class="panel">
-      <view class="section-title">图片 · 1～4张</view>
+      <view class="section-title">实拍图片（1–4 张）<text class="required"> *</text></view>
       <view class="upload-grid">
         <view class="mj-photo-frame upload" wx:for="{{fields.images}}" wx:key="index">
           <prop-image revision="{{expectedVersion}}" locator="{{item.locator}}" local-path="{{item.localPath}}" fallback="图片暂不可用"/>
@@ -123,14 +127,14 @@
         <textarea disabled="{{busy || locked}}" id="field-remark" value="{{fields.remark}}" data-key="remark" bindinput="input" maxlength="255"/>
       </view>
       <view class="form-row">
-        <label>申请说明</label>
+        <label>申请说明<text wx:if="{{mode==='update'}}" class="required"> *</text></label>
         <textarea disabled="{{busy || locked}}" id="field-applyRemark" value="{{applyRemark}}" data-key="applyRemark" bindinput="value" maxlength="255"/>
       </view>
     </view>
   </block>
-  <view class="footer-actions">
+  <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions footer-actions">
     <button class="secondary-btn" disabled="{{submitting}}" bindtap="back">取消</button>
     <button class="primary-btn" bindtap="submit" disabled="{{busy||locked}}">{{mode==='edit'?'保存修改':'提交审核'}}</button>
-  </view>
+  </view></mj-bottom-bar>
 </view>
 <mj-loading wx:if="{{submitting}}" blocking label="{{mode==='edit'?'正在保存修改':'正在提交审核'}}"/>

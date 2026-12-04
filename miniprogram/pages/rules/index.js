@@ -1,3 +1,4 @@
+const { displayMinute } = require("../../services/display-time");
 const registration = require("../../services/registration"),
   http = require("../../services/http");
 require("../../session/page")({
@@ -17,11 +18,10 @@ require("../../session/page")({
   async load() {
     this.setData({ busy: true, message: "" });
     try {
-      if (this.documentId)
-        this.setData({
-          document: await http.request("/api/public/rules/" + this.documentId),
-        });
-      else this.setData({ rules: (await registration.rules()).rules });
+      if (this.documentId) {
+        const document = await http.request("/api/public/rules/" + this.documentId);
+        this.setData({ document: { ...document, effectiveDisplay: displayMinute(document.effectiveAt) } });
+      } else this.setData({ rules: (await registration.rules()).rules });
     } catch (e) {
       this.setData({ message: e.message });
     } finally {

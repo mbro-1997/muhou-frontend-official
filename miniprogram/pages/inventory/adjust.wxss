@@ -1,1 +1,17 @@
 @import "../props/common.wxss";
+
+.type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.prop-page .choice { flex-direction:column; align-items:stretch; justify-content:flex-start; border: 1.5px solid var(--mj-line); background: var(--mj-soft); border-radius: 12px; padding: 10px 11px; }
+.prop-page .choice.chosen { border-color: var(--mj-brand-press); background: var(--mj-brand-soft); }
+.choice-title { font-size: 13px; font-weight: 800; }
+.choice-note { font-size: 11px; color: var(--mj-muted); margin-top: 2px; }
+.stepper { display: flex; align-items: center; justify-content: space-between; background: var(--mj-soft); border: 1px solid var(--mj-line-light); border-radius: 12px; padding: 4px; }
+.prop-page .stepper button { width: 38px; height: 34px; border-radius: 9px; border: none; background: var(--mj-paper); font-size: 18px; font-weight: 700; }
+.prop-page .stepper input { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.prop-page .footer-actions .primary-btn:not([disabled]) { width: 100%; height: 46px; border: none; border-radius: 999px; background: var(--mj-brand); color: var(--mj-ink); font-size: 15px; font-weight: 800; }
+.required { color: var(--mj-price); }
+
+.prop-page .choice { line-height:1.45; text-align:left; margin:0; }
+.choice::after,.stepper button::after { border:0; }
+.prop-page .stepper button { flex:none; margin:0; line-height:34px; padding:0; }
+.prop-page .stepper input { flex:1; min-width:0; border:0; background:transparent; text-align:center; }

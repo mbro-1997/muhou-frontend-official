@@ -1,29 +1,33 @@
 <template name="warehouse">
-  <view class="prop-page" bindtouchstart="activity">
+  <view class="prop-page warehouse-page" bindtouchstart="activity">
     <view class="panel warehouse-filters">
-      <mj-heading title="{{selection?'选择道具':'库存道具'}}">
-        <button wx:if="{{!selection}}" class="warehouse-scan" bindtap="scan">扫描道具标签</button>
-      </mj-heading>
+      <view wx:if="{{!selection}}" class="warehouse-heading">
+        <view>库存道具 <text wx:if="{{warehouseLoaded}}">共 {{total}} 款</text></view>
+        <button class="warehouse-scan" bindtap="scan">扫描道具标签</button>
+      </view>
       <view wx:if="{{selection}}" class="muted">A 类选择实物查看状态记录；B 类查看数量增减流水。</view>
-      <list-filters inline-reset="{{true}}" trailing-selector="{{!selection && assetType !== 'B_CONSUMABLE'}}"
+      <list-filters compact-search="{{true}}" inline-reset="{{true}}" trailing-selector="{{!selection && assetType !== 'B_CONSUMABLE'}}"
         bindresetfilters="resetWarehouse" filters="{{warehouseFilters}}" values="{{ {assetType:assetType, tab:tab} }}"
-        keyword="{{keyword}}" placeholder="SKU 编号 / 道具名称"
+        keyword="{{keyword}}" placeholder="输入 SKU 编号或道具名称"
         bindselectfilter="selectWarehouseFilter" bindkeyword="searchInput" bindsearch="search">
         <button slot="selector-end" class="warehouse-pending-label {{hasPendingLabel ? 'is-selected' : ''}}"
           aria-pressed="{{hasPendingLabel}}" hover-class="none" bindtap="togglePendingLabel">
-          <text wx:if="{{hasPendingLabel}}" aria-hidden="true">✓</text><text>待贴标</text>
+          <text>待贴标</text>
         </button>
       </list-filters>
     </view>
     <view wx:if="{{message}}" class="feedback error">{{message}}<button bindtap="load">重试</button></view>
     <view wx:elif="{{busy && !warehouseLoaded}}" class="empty"><mj-loading label="正在加载"/></view>
-    <view wx:elif="{{!items.length}}" class="empty warehouse-empty">暂无符合条件的道具</view>
+    <mj-empty wx:elif="{{!items.length}}" title="暂无符合条件的道具"/>
     <view class="panel stock-card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="open" hover-class="stock-pressed" aria-role="button">
-      <view class="stock-head"><text class="stock-title">{{item.fields.propName}}</text><text class="stock-state {{item.pendingApplicationId?'pending':''}}">{{item.pendingApplicationId?'审核中':item.state}}</text></view>
-      <view class="stock-summary">{{item.assetType==='A_ASSET'?'A 类 · 一物一码':'B 类 · 数量库存'}}<text wx:if="{{item.factoryName}}"> · {{item.factoryName}}</text></view>
-      <view class="stock-code">{{item.skuCode}}</view>
+      <view class="stock-head">
+        <view class="stock-name"><text class="stock-title">{{item.fields.propName}}</text><text class="stock-type {{item.assetType==='A_ASSET'?'asset':''}}">{{item.assetType==='A_ASSET'?'A类':'B类'}}</text></view>
+        <text wx:if="{{selection}}" class="stock-code">{{item.shortSku}}</text>
+        <mj-status-tag wx:else tone="{{item.pendingApplicationId?'warning':item.skuStatus==='online'?'success':'neutral'}}" label="{{item.pendingApplicationId?'审核中':item.state}}"/>
+      </view>
+      <view wx:if="{{!selection}}" class="stock-meta"><text>{{item.assetType==='A_ASSET'?'一物一码':'数量库存'}}</text><text class="stock-code">{{item.shortSku}}</text></view>
       <view class="stock-foot">
-        <view wx:if="{{item.inventorySummary}}">库存 <text class="stock-number">{{item.inventorySummary.totalQuantity}}</text> · 可用 <text class="stock-number">{{item.inventorySummary.availableQuantity}}</text></view>
+        <view wx:if="{{item.inventorySummary}}">库存 <text class="stock-number">{{item.inventorySummary.totalQuantity}}</text> · <text class="{{item.inventorySummary.availableQuantity==0?'qty-zero':'qty-ok'}}">可用 <text class="stock-number">{{item.inventorySummary.availableQuantity}}</text></text></view>
         <text wx:else>尚未形成库存</text>
         <text class="stock-link">{{selection?(item.assetType==='A_ASSET'?'选择实物':'查看数量流水'):'资料与库存'}} ›</text>
       </view>

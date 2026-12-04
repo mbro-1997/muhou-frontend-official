@@ -1,3 +1,11 @@
 @import "../../styles/trading.wxss";
 
 @import "../../styles/surfaces.wxss";
+
+.trade .credit-hero { color:var(--mj-paper); background:linear-gradient(135deg,var(--mj-ink),var(--mj-hero-end)); border-radius:18px; padding:18px 16px; font-size:12px; line-height:1.55; }
+.credit-top,.credit-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.credit-top { margin-bottom:8px; }
+.credit-top .heading { color:var(--mj-paper); font-size:18px; }
+
+.credit-row { padding:12px 0; border-bottom:1px solid var(--mj-line); font-size:14px; font-weight:600; }
+.credit-row:last-child { border-bottom:0; }.credit-row .muted { font-size:12px; font-weight:400; }

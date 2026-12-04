@@ -1,2 +1,12 @@
 @import "../../styles/trading.wxss";
 @import "../../styles/surfaces.wxss";
+
+@import "../../styles/renter-trade.wxss";
+
+.voucher-band {
+  display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap;
+  gap:6px 12px; margin-top:12px; padding:14px 16px;
+  background:var(--mj-ink); color:var(--mj-paper); border-radius:12px; font-size:13px;
+}
+.voucher-band .amount { color:var(--mj-brand); font-size:30px; font-weight:800; }
+.valid-range { white-space:nowrap; font-variant-numeric:tabular-nums; }

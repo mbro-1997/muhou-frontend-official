@@ -8,9 +8,9 @@ require("../../session/page")({
     id: "",
     sku: null,
     type: "increase",
-    typeIndex:0, abnormalIndex:0,
+    abnormalIndex:0,
     types: [],
-    labels: [],
+    choices: [],
     quantity: "1",
     reason: "",
     abnormal: "",
@@ -34,7 +34,14 @@ require("../../session/page")({
           sku.assetType === "A_ASSET"
             ? ["increase", "decrease", "repair", "abnormal_decrease"]
             : ["increase", "decrease", "abnormal_decrease"];
-      this.setData({ sku, types, labels: types.map((x) => api.names[x]) });
+      const physical = sku.assetType === "A_ASSET";
+      const options = {
+        increase: physical ? ["新增实物", "审核后生成新 SN"] : ["增加库存", "审核后增加数量"],
+        decrease: physical ? ["减少实物", "选择空闲 SN 退出"] : ["减少库存", "审核后扣减数量"],
+        repair: ["送修登记", "选中 SN 转维修中"],
+        abnormal_decrease: ["异常扣减", "盘亏、丢失、报废"],
+      };
+      this.setData({ sku, types, choices: types.map(key => ({ key, label: options[key][0], note: options[key][1] })) });
       if (!sku.canAdjustInventory)
         this.setData({ message: "当前道具不能调整库存，请返回查看状态。" });
     } catch (e) {
@@ -44,10 +51,12 @@ require("../../session/page")({
     }
   },
   async type(e) {
+    const type = this.data.types[Number(e.currentTarget.dataset.index)];
+    if (this.data.busy || !type || type === this.data.type) return;
     dirty(this);
     this.setData({
-      type: this.data.types[e.detail.value],
-      typeIndex:Number(e.detail.value), abnormalIndex:0,
+      type,
+      abnormalIndex:0,
       abnormal: "",
       selected: [],
       items: [],
@@ -112,6 +121,13 @@ require("../../session/page")({
   input(e) {
     dirty(this);
     this.setData({ [e.currentTarget.dataset.key]: e.detail.value });
+  },
+  step(e) {
+    if (this.data.busy) return;
+    const value = Number(this.data.quantity);
+    const next = Math.min(2147483647, Math.max(1, (Number.isInteger(value) ? value : 0) + Number(e.currentTarget.dataset.delta)));
+    dirty(this);
+    this.setData({ quantity: String(next) });
   },
   abnormal(e) {
     dirty(this);

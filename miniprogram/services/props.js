@@ -60,6 +60,7 @@ const names = {
 };
 function card(raw) {
   const p = raw.prop || raw;
+  const price = money(p.dailyRentPriceFen);
   return {
     ...p,
     factory: { id: p.factory.id, name: p.factory.name },
@@ -67,7 +68,8 @@ function card(raw) {
     name: p.propName,
     styles: p.styles.map((s) => s.label),
     category: p.type.label,
-    price: money(p.dailyRentPriceFen),
+    price,
+    cardPrice: price.replace(/\.00$/, ""),
     availability: raw.availability || null,
   };
 }

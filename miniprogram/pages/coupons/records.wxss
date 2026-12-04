@@ -1,2 +1,7 @@
 @import "../../styles/trading.wxss";
 @import "../../styles/surfaces.wxss";
+
+@import "../../styles/renter-trade.wxss";
+
+.record-pill { display: inline-block; margin-top: 10px; padding: 6px 12px; border-radius: 999px; background: var(--mj-success-bg); color: var(--mj-success-ink); font-size: 13px; }
+.saving { color:var(--mj-price); font-weight:700; }

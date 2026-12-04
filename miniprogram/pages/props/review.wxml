@@ -1,24 +1,22 @@
-<view wx:if="{{!nativeBackAvailable}}" class="navigation-return" bindtap="navigationBack">‹ 返回</view>
 <view class="prop-page review-detail">
   <view wx:if="{{busy && !record && !message}}" class="mj-read-state"><mj-loading label="正在读取审核记录"/></view>
   <view wx:if="{{message && !dialog}}" class="feedback error">{{message}}<button bindtap="load">刷新</button></view>
   <block wx:if="{{record}}">
     <view class="review-header">
-      <view class="stock-head"><text class="review-name">{{record.propName}}</text><text class="stock-state {{record.auditStatus}}">{{state}}</text></view>
+      <view class="stock-head"><text class="review-name">{{record.propName}}</text><mj-status-tag code="{{record.auditStatus}}" label="{{state}}"/></view>
       <view class="review-subtitle">{{action}}申请 · {{record.assetType==='A_ASSET'?'A 类':'B 类'}}</view>
-      <view class="review-code" user-select>{{record.skuCode}}</view>
+      <prop-code label="SKU" value="{{record.skuCode}}"/>
     </view>
     <view class="panel">
       <mj-heading title="处理进度"/>
-      <view class="progress-step"><view>已提交</view><text>{{record.factoryName}} · {{record.applicantName}}</text><text>{{record.submittedAtText}}</text></view>
-      <view class="progress-step last"><view>{{state}}</view>
+      <view class="progress-step latest"><view>{{state}}</view>
         <text wx:if="{{record.reviewedAtText}}">{{record.reviewedAtText}}</text>
         <text wx:if="{{record.auditStatus==='pending'}}">等待管理员处理</text>
         <text wx:if="{{record.auditRemark}}">审核意见：{{record.auditRemark}}</text>
         <text wx:if="{{record.rejectReason}}" class="reject-reason">驳回原因：{{record.rejectReason}}</text>
       </view>
-      <button wx:if="{{record.canCancel}}" class="secondary-btn" bindtap="cancel">撤回申请</button>
-      <button wx:if="{{canResubmit}}" class="primary-btn" bindtap="resubmit">重新填写并提交</button>
+      <view class="progress-step last"><view>已提交</view><text>{{record.factoryName}} · {{record.applicantName}}</text><text>{{record.submittedAtText}}</text></view>
+
     </view>
     <view class="panel">
       <mj-heading title="申请内容"/>
@@ -32,7 +30,7 @@
       <block wx:elif="{{record.sourceType==='sn_adjustment'}}">
         <view class="fact"><text>申请件数</text><text>{{record.quantity}} 件</text></view>
         <view wx:for="{{items}}" wx:key="snId" class="sn-entry">
-          <view class="review-code" user-select>{{item.snCodeSnapshot}}</view><view>{{item.before}} → {{item.target}}</view>
+          <prop-code label="SN" value="{{item.snCodeSnapshot}}"/><view>{{item.before}} → {{item.target}}</view>
           <view wx:if="{{item.remark}}">{{item.remark}}</view>
           <view class="stock-note">当前：{{item.current}}<text wx:if="{{item.currentStatusRemark}}"> · {{item.currentStatusRemark}}</text><text wx:if="{{item.currentStatusChangedAtText}}"> · {{item.currentStatusChangedAtText}}</text></view>
         </view>
@@ -51,6 +49,10 @@
         <block wx:if="{{record.before}}"><view class="previous-title">提交前资料</view><prop-fields compact fields="{{record.before}}"/></block>
       </block>
     </view>
+    <mj-bottom-bar wx:if="{{record.canCancel || canResubmit}}" reserve-space="{{false}}"><view class="mj-actions footer-actions single">
+      <button wx:if="{{record.canCancel}}" class="secondary-btn" bindtap="cancel">撤回申请</button>
+      <button wx:if="{{canResubmit}}" class="primary-btn" bindtap="resubmit">重新填写并提交</button>
+    </view></mj-bottom-bar>
   </block>
   <view wx:if="{{dialog}}" class="mask"><view class="dialog">
     <view class="heading">撤回申请？</view><view class="muted">撤回后本次申请不再审核，已生效库存保持不变。</view>

@@ -1,0 +1,52 @@
+body {
+  margin: 0;
+}
+* {
+  box-sizing: border-box;
+}
+h1 {
+  font-size: 22px;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+.muted {
+  color: #6b7280;
+  line-height: 1.8;
+}
+.page {
+  padding: 18px 20px 20px;
+}
+.notice {
+  margin-bottom: 20px;
+}
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  color: #111827;
+  background: #ffe100;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 30px;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .page {
+    padding: 16px;
+  }
+}
+
+.desk-number { font-variant-numeric: tabular-nums; }
+.desk-code { font: inherit; font-variant-numeric: tabular-nums; }
+
+/* 指标说明 */
+.metric-strip dd.metric-note {
+  color: #697586;
+  font-size: 13px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+.desk-missing { color:var(--text-muted); }
+.metric-strip dd.metric-risk { color:var(--danger-text); }

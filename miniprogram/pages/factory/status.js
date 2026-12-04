@@ -1,4 +1,7 @@
 const { minuteFields } = require("../../services/display-time");
+const { shortNumber } = require("../../services/business-caption");
+const { creditSummary, phoneSummary, previewMaterials } = require("../../services/factory-material-display");
+const { hint } = require("../../services/form-error");
 const api = require("../../services/factory");
 const labels = {
   pending: "审核中",
@@ -33,10 +36,15 @@ require("../../session/page")({
         name + (this.data.historyId ? "/" + this.data.historyId : "/current"),
       );
       const a = this.data.historyId ? out : out.application;
+      const fields = a && (a.materials || a.proposed);
       this.setData({
         application: minuteFields(a, ["submittedAt", "reviewedAt"]),
         label: a ? labels[a.auditStatus] : "尚未提交申请",
-        fields: a && (a.materials || a.proposed),
+        fields,
+        shortNo: shortNumber(a?.applicationNo),
+        badge: { pending:"待审核", approved:"已通过", rejected:"已驳回", cancelled:"已取消" }[a?.auditStatus] || "",
+        creditText: creditSummary(fields?.unifiedSocialCreditCode),
+        phoneText: phoneSummary(fields?.contactPhone),
         message: "",
       });
     } catch (e) {
@@ -60,18 +68,14 @@ require("../../session/page")({
         this.data.application.previousApplicationId,
     });
   },
-  async preview(e) {
-    try {
-      const url = (
-        await api.request(
-          "factory-materials/view",
-          "POST",
-          e.currentTarget.dataset.locator,
-        )
-      ).url;
-      wx.previewImage({ urls: [url] });
-    } catch (e) {
-      this.setData({ message: e.message });
-    }
+  copyNumber() {
+    const number = this.data.application?.applicationNo;
+    if (number) wx.setClipboardData({ data: number });
+  },
+  photos() {
+    return previewMaterials(this.data.fields?.factoryPhotos || []).catch(e => hint(e.message));
+  },
+  preview(e) {
+    return previewMaterials([e.currentTarget.dataset.locator]).catch(err => hint(err.message));
   },
 });

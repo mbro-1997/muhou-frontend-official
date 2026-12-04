@@ -317,14 +317,14 @@ test("C abnormal result has no default and clears when adjustment type changes",
     types: ["increase", "decrease", "abnormal_decrease"],
     reason: "盘点",
   });
-  await f.page.type({ detail: { value: 2 } });
+  await f.page.type({ currentTarget: { dataset: { index: 2 } } });
   assert.equal(f.page.data.abnormal, "");
   await f.page.submit();
   assert.match(f.wx.lastToast.title, /请选择丢失/);
   assert.equal(f.pending.length, 0);
   f.page.abnormal({ detail: { value: 1 } });
   assert.equal(f.page.data.abnormal, "lost");
-  await f.page.type({ detail: { value: 1 } });
+  await f.page.type({ currentTarget: { dataset: { index: 1 } } });
   assert.equal(f.page.data.abnormal, "");
 });
 test("C scan retains only safe locator across session reset and does not write inventory", async () => {
@@ -388,6 +388,38 @@ test("C filter arrays serialize as repeated keys, empty arrays omit and singleto
     f.api.query({ styleCodes: ["special_asset"] }),
     "styleCodes=special_asset",
   );
+});
+test("catalog style selection applies immediately, clearing only styles and closing without a request", () => {
+  const { page } = fixture("props/browse");
+  let loads = 0;
+  page.load = () => { loads += 1; };
+  page.setData({
+    keyword: "椅",
+    typeCode: "furniture",
+    options: { styles: [{ code: "retro", label: "复古" }], types: [] },
+  });
+  page.toggleStyles();
+  page.style({ currentTarget: { dataset: { code: "retro" } } });
+  assert.equal(page.data.options.styles[0].selected, true);
+  assert.equal(loads, 1);
+  page.clearStyles();
+  assert.equal(page.data.styleCodes.length, 0);
+  assert.equal(page.data.options.styles[0].selected, false);
+  assert.equal(page.data.styleOpen, true);
+  assert.equal(page.data.keyword, "椅");
+  assert.equal(page.data.typeCode, "furniture");
+  page.closeFilters();
+  assert.equal(page.data.styleOpen, false);
+  assert.equal(loads, 2);
+});
+
+test("only card display omits the decimal places for whole-yuan rents", () => {
+  const { api } = fixture();
+  for (const [fen, price, cardPrice] of [[20300, "203.00", "203"], [150, "1.50", "1.50"], [0, "0.00", "0"]]) {
+    const card = api.card({ ...browseCard(0), dailyRentPriceFen: fen });
+    assert.equal(card.price, price);
+    assert.equal(card.cardPrice, cardPrice);
+  }
 });
 test("C filter selection limits three and survives navigation, rental and reset", () => {
   const f = fixture("props/browse");
@@ -462,12 +494,20 @@ test("C movement filters survive completion and pagination; nullable historical 
   assert.match(f.pending[0].args[0], /startDate=2026-10-29/);
   assert.match(f.pending[0].args[0], /sourceType=manual_adjustment/);
   f.pending[0].resolve({
-    items: [{ id, before: null, after: null, movementType: "increase" }],
+    items: [
+      { id, before: null, after: null, movementType: "increase" },
+      { id: "out", before: { totalQuantity: 3, availableQuantity: 2, rentingQuantity: 1 },
+        after: { totalQuantity: 3, availableQuantity: 1, rentingQuantity: 2 }, movementType: "outbound" },
+    ],
     total: "21",
   });
   await run;
   assert.equal(f.page.data.startDate, "2026-10-29");
-  assert.equal(f.page.data.items[0].values[0].before, "—");
+  assert.equal(f.page.data.items[0].before, null);
+  assert.equal(f.page.data.items[0].values.length, 0);
+  assert.equal(f.page.data.items[1].type, "订单出库");
+  assert.equal(f.page.data.items[1].delta, -1);
+  assert.equal(f.page.data.items[1].values.length, 2);
   f.page.next();
   await tick();
   assert.match(f.pending[1].args[0], /page=2/);
@@ -1225,6 +1265,34 @@ test("browse experience empty batch stops and changed filters discard old respon
   assert.equal(p.data.items.length, 1);
   assert.equal(p.data.moreState, "end");
 });
+test("筛选后重置复用列表数据，从顶部展示，不跳回之前点开详情的位置", async () => {
+  const f = browseFixture(), p = f.page;
+  const scrolls = [];
+  f.wx.pageScrollTo = ({ scrollTop }) => scrolls.push(scrollTop);
+  const initial = p.load();
+  await tick();
+  f.calls[0].resolve(batch(0, 20, 40));
+  await initial;
+  p.onPageScroll({ scrollTop: 880 });
+  p.open({ detail: { id: "sku12" } });
+  p.onHide();
+  await p.onShow();
+  assert.equal(p.scrollTop, 880);
+
+  p.onPageScroll({ scrollTop: 0 });
+  p.chooseType({ currentTarget: { dataset: { code: "chair" } } });
+  await tick();
+  f.calls[1].resolve(batch(30, 1, 1));
+  await tick();
+  scrolls.length = 0;
+  p.reset();
+  await tick();
+  assert.deepEqual(scrolls, [0]);
+  assert.equal(p.data.items[0].id, "sku0");
+  assert.equal(p.data.items.length, 20);
+  assert.equal(f.calls.length, 2);
+});
+
 test("browse experience restores batches position and atomically replaces expired pages", async () => {
   const f = browseFixture(),
     p = f.page;
@@ -1735,6 +1803,7 @@ test("SKU 标签只使用本 SKU 的绑定，A、B 列表不再进入打印子�
   const generating=row.print();await tick();f.download.success({statusCode:200,tempFilePath:"raw.png"});await generating;
   assert.equal(layout.serial,"");assert.equal(row.data.file,"B.png");assert.deepEqual(f.nav,[]);
   const markup=fs.readFileSync(path.join(__dirname,"../miniprogram/pages/inventory/index.wxml"),"utf8");
-  assert.match(markup,/查看实物状态记录（删去）/);
+  assert.match(markup,/bindtap="logs">实物状态记录<\/button>/);
+  assert.doesNotMatch(markup,/（删去）/);
   assert.doesNotMatch(markup,/bindtap="qr"/);
 });

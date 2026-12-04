@@ -1,12 +1,16 @@
 <script setup lang="ts">
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
+import ImagePreview from "../../components/ImagePreview.vue";
+import { useConfirmation } from "../../plugins/modal";
+import DeskConfirmation from "../../components/DeskConfirmation.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
-import { ElMessageBox } from "element-plus";
+
 import DeskPager from "../../components/DeskPager.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskQueueMetrics from "../../components/DeskQueueMetrics.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import DeskPanel from "../../components/DeskPanel.vue";
-import "../trading/trading.css";
 import { computed, ref, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { api, refreshCsrf } from "../../api/http";
@@ -85,6 +89,12 @@ type Row = {
   stockOptions?: Option[];
 };
 const amount = (fen?: number | null) => (fen == null ? "—" : "¥" + money(fen));
+const introductions: Record<string, string> = {
+  "extensions": "查询租赁订单的租期延期申请、原/新归还日期、延期租金与工厂确认进度（独立于定制交付延期）。",
+  "claims": "工厂索赔不可直接扣款，必须先经管理员核验证据与金额，再交由用户确认或进入仲裁。",
+  "arbitrations": "裁决状态仅表示是否已有生效裁决。资金执行结果另读来源，不用执行异常充当裁决阶段。",
+  "receivables": "只展示已生效且超过本单剩余押金的赔付余额。金额按元精确展示。",
+};
 const collections: Record<string, [string, string]> = {
   claims: ["工厂索赔", "claims"],
   arbitrations: ["仲裁案件", "arbitrations"],
@@ -332,11 +342,7 @@ async function confirm() {
   if (!decision || !confirmable.value || busy.value) return;
   const owner = session.capture();
   try {
-    await ElMessageBox.confirm("确认后将按已保存的裁决处理资金与库存。", "确认执行裁决", {
-      confirmButtonText: "确认执行",
-      cancelButtonText: "取消",
-      type: "warning",
-    });
+    await askConfirmation("确认后将按已保存的裁决处理资金与库存。", "确认执行裁决", "确认执行");
   } catch {
     return;
   }
@@ -353,12 +359,13 @@ function resetFilters() {
   stage.value = "";
   return list(1);
 }
+const { confirm: askConfirmation, finish, question } = useConfirmation();
 </script>
 
 <template>
   <main class="trade-admin">
     <header class="desk-head">
-      <h1>{{ collection[0] }}{{ detail ? "详情" : "" }}</h1>
+      <div><h1>{{ collection[0] }}{{ detail ? "详情" : "" }}</h1><p v-if="!detail">{{ introductions[kind] }}</p></div>
       <el-button
         v-if="detail"
         @click="
@@ -376,7 +383,7 @@ function resetFilters() {
       :title="collection[0] + '列表'"
       :meta="busy || message ? undefined : '共 ' + total + ' 条'">
       <DeskFilters :busy="busy" @search="list()" @reset="resetFilters">
-        <el-form-item label="订单 ID"><el-input v-model="order" clearable /></el-form-item>
+        <el-form-item label="订单 ID"><el-input v-model="order" placeholder="请输入租赁订单编号" clearable /></el-form-item>
         <el-form-item label="裁决阶段" v-if="kind === 'arbitrations'">
           <el-select
             aria-label="裁决阶段"
@@ -391,7 +398,7 @@ function resetFilters() {
           </el-select>
         </el-form-item>
       </DeskFilters>
-      <DeskTable :data="rows" :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无符合条件的记录'">
+      <DeskTable :action-width="104" :data="rows" :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无符合条件的记录'">
         <el-table-column
           :label="
             { claims: '索赔编号', arbitrations: '仲裁编号', receivables: '待缴编号', extensions: '申请编号' }[
@@ -399,16 +406,18 @@ function resetFilters() {
             ]
           "
           min-width="138">
-          <template #default="{ row: r }">{{ r.receivableNo || r.caseNo || r.id }}</template>
+          <template #default="{ row: r }"><DeskCode :value="r.receivableNo || r.caseNo || r.id" /></template>
         </el-table-column>
-        <el-table-column label="订单号" min-width="138" prop="orderNo" />
+        <el-table-column label="订单号" min-width="138">
+          <template #default="{ row }"><DeskCode :value="row.orderNo" /></template>
+        </el-table-column>
         <el-table-column label="工厂" min-width="94">
           <template #default="{ row: r }">{{ r.factoryName || "—" }}</template>
         </el-table-column>
         <el-table-column v-if="kind === 'claims'" label="问题类型" min-width="94">
-          <template #default="{ row: r }">{{ labels[r.problemType || ""] || r.problemType || "—" }}</template>
+          <template #default="{ row: r }">{{ r.problemType ? labels[r.problemType] || "其他问题" : "—" }}</template>
         </el-table-column>
-        <el-table-column v-if="kind === 'claims'" label="申请金额" min-width="94">
+        <el-table-column align="right" v-if="kind === 'claims'" label="申请金额" min-width="94">
           <template #default="{ row: r }">{{ amount(r.claimedFen) }}</template>
         </el-table-column>
         <el-table-column v-if="kind === 'claims'" label="证据数" min-width="94">
@@ -424,43 +433,38 @@ function resetFilters() {
           label="申请归还日"
           min-width="94"
           prop="requestedDueDate" />
-        <el-table-column v-if="kind === 'extensions'" label="延期租金" min-width="94">
+        <el-table-column align="right" v-if="kind === 'extensions'" label="延期租金" min-width="94">
           <template #default="{ row: r }">{{ amount(r.rentFen) }}</template>
         </el-table-column>
-        <el-table-column v-if="kind === 'receivables'" label="确认损失" min-width="94">
+        <el-table-column align="right" v-if="kind === 'receivables'" label="确认损失" min-width="94">
           <template #default="{ row: r }">{{ amount(r.confirmedLossFen) }}</template>
         </el-table-column>
-        <el-table-column v-if="kind === 'receivables'" label="押金抵扣" min-width="94">
+        <el-table-column align="right" v-if="kind === 'receivables'" label="押金抵扣" min-width="94">
           <template #default="{ row: r }">{{ amount(r.depositDeductedFen) }}</template>
         </el-table-column>
-        <el-table-column v-if="kind === 'receivables'" label="待缴余额" min-width="94">
+        <el-table-column align="right" v-if="kind === 'receivables'" label="待缴余额" min-width="94">
           <template #default="{ row: r }">{{ amount(r.outstandingFen) }}</template>
         </el-table-column>
         <el-table-column :label="kind === 'arbitrations' ? '裁决阶段' : '当前状态'" min-width="94">
           <template #default="{ row: r }">
-            {{
-              kind === "arbitrations"
-                ? stages[r.decisionStage || ""]
-                : labels[r.status || r.extensionStatus || ""]
-            }}
+            <StatusTag v-if="kind === 'arbitrations'" :code="r.decisionStage" :label="stages[r.decisionStage || '']" />
+            <StatusTag v-else :code="r.status || r.extensionStatus" :label="labels[r.status || r.extensionStatus || '']" />
           </template>
         </el-table-column>
         <el-table-column label="创建时间" min-width="138">
           <template #default="{ row: r }">{{ time(r.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-          <template #default="{ row: r }">
-            <el-button @click="show(r.id)" :disabled="busy" size="small" link class="desk-row-link">
-              详情
-            </el-button>
-          </template>
-        </el-table-column>
+        <template #actions="{ row: r }">
+          <el-button @click="show(r.id)" :disabled="busy" size="small" link class="desk-row-link">
+            详情
+          </el-button>
+        </template>
       </DeskTable>
       <DeskPager :page="page" :total="total" :busy="busy" @turn="list(page + $event)" />
     </DeskPanel>
     <section v-if="detail" class="panel">
       <h2>
-        {{ detail.caseNo || detail.orderNo }} · {{ labels[detail.status || detail.extensionStatus || ""] }}
+        <DeskCode :value="detail.caseNo || detail.orderNo" /> · <StatusTag :code="detail.status || detail.extensionStatus" :label="labels[detail.status || detail.extensionStatus || '']" />
       </h2>
       <el-button :disabled="busy" @click="show(detail.id)">刷新进度</el-button>
       <p v-if="detail.summary">{{ detail.summary }}</p>
@@ -472,7 +476,7 @@ function resetFilters() {
       <el-button v-for="(id, i) in detail.evidenceIds" :key="id" @click="evidence(id)" :disabled="busy">
         查看材料 {{ i + 1 }}
       </el-button>
-      <img v-if="picture" :src="picture" alt="案件材料" style="max-width: 100%; max-height: 60vh" />
+      <ImagePreview v-if="picture" :urls="[picture]" alt="案件材料" />
       <p v-if="kind === 'extensions'">
         归还日 {{ detail.originalDueDate }} → {{ detail.requestedDueDate }} · 延期租金 ¥{{
           money(detail.rentFen!)
@@ -480,7 +484,7 @@ function resetFilters() {
         · 审批截止 {{ time(detail.factoryDeadlineAt || null) }} {{ detail.reason }}
       </p>
       <p v-if="detail.refund">
-        退款 ¥{{ money(detail.refund.amountFen) }} · {{ labels[detail.refund.status] }}
+        退款 ¥{{ money(detail.refund.amountFen) }} · <StatusTag :code="detail.refund.status" :label="labels[detail.refund.status]" />
       </p>
       <template v-if="kind === 'receivables'">
         <template v-if="detail.sourceType === 'overdue_return'">
@@ -561,7 +565,7 @@ function resetFilters() {
           }}
         </p>
         <p v-for="f in detail.refunds" :key="f.refundId">
-          退款 ¥{{ money(f.amountFen) }} · {{ labels[f.status] }} · {{ f.refundId }}
+          退款 ¥{{ money(f.amountFen) }} · <StatusTag :code="f.status" :label="labels[f.status]" /> · <DeskCode :value="f.refundId" />
         </p>
       </template>
       <div v-if="detail.decision">
@@ -749,4 +753,5 @@ function resetFilters() {
       </el-button>
     </section>
   </main>
+  <DeskConfirmation :question="question" @finish="finish" />
 </template>

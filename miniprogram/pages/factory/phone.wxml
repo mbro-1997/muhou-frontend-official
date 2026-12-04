@@ -1,1 +1,10 @@
-<view class="navigation-return" wx:if="{{!nativeBackAvailable}}" bindtap="navigationBack">‹ 返回</view><view class="factory-page"><view class="hero"><view class="heading">更换联系电话</view></view><view wx:if="{{message}}" class="feedback">{{message}}<button bindtap="load">重新读取</button></view><view wx:elif="{{!capability}}" class="mj-read-state"><mj-loading label="正在读取联系电话状态"/></view><view wx:elif="{{!capability.available}}" class="card"><view class="section-title">{{capability.reasonCode==='ACCOUNT_ACTION_RESTRICTED'?'当前账号无法更换联系电话':'联系电话更换暂未开放'}}</view><view class="muted">可继续修改其他资料。当前联系电话保持不变。</view></view><button class="primary" bindtap="back">返回修改其他资料</button></view>
+<view class="factory-page onboarding phone-capability">
+  <view wx:if="{{message}}" class="feedback">{{message}}<button class="mj-btn-cta sub-action" bindtap="load">重新读取</button></view>
+  <view wx:elif="{{!capability}}" class="mj-read-state"><mj-loading label="正在读取联系电话状态"/></view>
+  <view wx:elif="{{!capability.available}}" class="card">
+    <mj-status-tag tone="warning" label="{{capability.reasonCode==='ACCOUNT_ACTION_RESTRICTED'?'账号受限':'功能暂未开放'}}"/>
+    <view class="heading">{{capability.reasonCode==='ACCOUNT_ACTION_RESTRICTED'?'当前账号无法更换联系电话':'联系电话更换暂未开放'}}</view>
+    <view class="muted">当前账号绑定的联系电话继续有效。您可以返回修改其他工厂资料并提交审核，如需协助可联系平台客服。</view>
+  </view>
+  <button class="mj-btn-cta primary" bindtap="back">返回修改其他资料</button>
+</view>

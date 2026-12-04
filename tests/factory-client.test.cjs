@@ -377,12 +377,15 @@ test('mini JS module regression: new account reaches invitation using real facto
 });
 test('mini JS module regression: invitation success reaches form using real factory parser', async () => {
   const f = fixture('invite', {roleCode:null, registrationStage:'factory_invite_locked'}, true);
-  f.page.data.code = 'FIXTURE-ONLY';
+  f.page.input({ detail: { value: 'TOO-SHORT' } });
+  await f.page.claim();
+  assert.equal(f.wire.length, 0);
+  f.page.input({ detail: { value: 'abcd-efgh-jklm-npqr-stuv' } });
+  assert.equal(f.page.data.codeReady, true);
   const task = f.page.claim(); await tick();
   assert.ok(f.wire[0].url.endsWith('/factory-invitations/claim'));
   f.wire[0].success({statusCode:200, data:examples.find(e=>e.operationId==='claimFactoryInvitation' && e.kind==='success-response').value});
   await task;
-  assert.equal(f.page.data.message, '');
   assert.deepEqual(f.nav, ['/pages/factory/form']);
 });
 test('mini JS module regression: common factory parser retains success validation and rejects malformed data', async () => {

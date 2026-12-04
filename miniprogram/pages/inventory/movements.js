@@ -47,8 +47,8 @@ require("../../session/page")({
       "增加",
       "减少",
       "异常扣减",
-      "出库",
-      "归还",
+      "订单出库",
+      "订单归还",
       "锁定",
       "释放",
       "仲裁扣减",
@@ -76,15 +76,21 @@ require("../../session/page")({
       );
       if(round!==this.listRound)return;
       this.setData({
-        items: r.items.map((x) => ({
-          ...minuteFields(x, ["createdAt"]),
-          type: api.names[x.movementType] || x.movementType,
-          values: Object.entries(labels).map(([k, label]) => ({
-            label,
-            before: x.before ? x.before[k] : "—",
-            after: x.after ? x.after[k] : "—",
-          })),
-        })),
+        items: r.items.map(x => {
+          const typeIndex = this.data.types.indexOf(x.movementType);
+          const sourceIndex = this.data.sources.indexOf(x.sourceType);
+          const values = Object.entries(labels).filter(([key]) => x.before?.[key] !== x.after?.[key])
+            .map(([key, label]) => ({ label, before: x.before?.[key] ?? "—", after: x.after?.[key] ?? "—" }));
+          const relevant = x.before && x.after && (x.before.totalQuantity !== x.after.totalQuantity ? "totalQuantity" :
+            x.before.availableQuantity !== x.after.availableQuantity ? "availableQuantity" : "");
+          const delta = relevant ? x.after[relevant] - x.before[relevant] : x.quantity;
+          return {
+            ...minuteFields(x, ["createdAt"]), values, delta, deltaLabel: relevant ? labels[relevant] : "",
+            type: typeIndex > 0 ? this.data.typeLabels[typeIndex] : api.names[x.movementType] || "库存变动",
+            sourceText: x.relatedAuditId ? "审核单 #" + x.relatedAuditId.slice(-4) :
+              sourceIndex > 0 ? "来源：" + this.data.sourceLabels[sourceIndex] : "",
+          };
+        }),
         total: r.total,
       });
     } catch (e) {

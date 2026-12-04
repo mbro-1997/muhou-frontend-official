@@ -8,7 +8,6 @@ const valuesOf = (row, sortOrder) => ({quantity: Number(row.quantity), remark: (
 function baseline(detail, rows) {
   let info = infoOf(detail.name, detail.description);
   const originals = new Map(), pending = new Map();
-  // Nominal position slots stay attached to positions on move, not to item IDs.
   const slots = rows.map((row, i) => {
     const slot = row.sortOrder ?? i;
     originals.set(keyOf(row), valuesOf(row, slot));
@@ -35,18 +34,6 @@ function baseline(detail, rows) {
       slots.splice(index, 1);
       if (row.id) pending.set(keyOf(row), {action:'removeItem', itemId:row.id});
       else pending.delete(keyOf(row));
-    },
-    move(orderedRows, from, to) {
-      let i = Math.min(from, to);
-      // Equal sort slots are ordered by ID on the server. Propagate only as far
-      // as the move changes a row's effective order, including a tied neighbour.
-      for (; i < orderedRows.length; i++) {
-        const row = orderedRows[i], prev = orderedRows[i - 1];
-        let order = slots[i];
-        if (prev) order = Math.max(order, orderOf(prev) + (!row.id || !prev.id || row.id <= prev.id ? 1 : 0));
-        if (order === orderOf(row) && i > Math.max(from, to)) break;
-        edit(row, order);
-      }
     },
     editInfo(name, description) {
       const next = infoOf(name, description);

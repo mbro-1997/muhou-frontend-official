@@ -1,2 +1,12 @@
 @import "../../styles/order-list.wxss";
-@import "../../styles/surfaces.wxss";
+
+.feed-card { padding: 14px; }
+.feed-head, .feed-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.feed-title { color: var(--mj-ink); font-weight: 700; font-size: 16px; }
+.feed-time { margin-top: 5px; font-size: 12px; color: var(--mj-muted); }
+.feed-notices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.feed-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--mj-line-light); }
+.feed-amount { font-size: 12px; color: var(--mj-muted); }
+.feed-amount text { color: var(--mj-ink); font-size: 16px; font-weight: 700; }
+.feed-foot .feed-action { flex: none; width: auto; margin: 0; padding: 0 12px; min-height: 32px; border-radius: var(--mj-pill-radius); font-size: 13px; color: var(--mj-ink); background: var(--mj-soft); }
+.feed-foot .primary-action { background: var(--mj-brand); }

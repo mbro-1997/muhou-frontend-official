@@ -1,3 +1,4 @@
+const { displayMinute } = require('../../services/display-time');
 const readWindow = require('../../services/read-list-window');
 const api = require('../../services/trading');
 const ui = require('../../services/trading-page');
@@ -25,7 +26,6 @@ function plus(a, b) {
   }
   return result || '0';
 }
-const stamp = (t) => (t ? t.slice(0, 16).replace('T', ' ') : '');
 function format(row) {
   const result = { ...row };
   Object.keys(row)
@@ -33,7 +33,7 @@ function format(row) {
     .forEach((k) => (result[k.slice(0, -3)] = yuan(row[k])));
   return {
     ...result,
-    date: stamp(row.settledAt),
+    date: displayMinute(row.settledAt),
     commissionStage: stages[row.commissionStatus],
     unlockStage: stages[row.unfreezeStatus],
   };
@@ -91,7 +91,7 @@ require('../../session/page')({
       month: complete
         ? yuan(
             rows
-              .filter((r) => r.settledAt.slice(0, 7) === shanghai)
+              .filter((r) => r.date.slice(0, 7) === shanghai)
               .reduce((v, r) => plus(v, r.actualUnlockFen), '0'),
           )
         : null,
@@ -151,6 +151,10 @@ require('../../session/page')({
         this.setData({ groups });
       }
     });
+  },
+  copyReceipt(e) {
+    const number = e.currentTarget.dataset.value;
+    if (number) wx.setClipboardData({ data: String(number) });
   },
   rules() {
     wx.showModal({

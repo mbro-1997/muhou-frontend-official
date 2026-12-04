@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DeskCode from "../../components/DeskCode.vue";
 import type {
   MaskedFields,
   MaterialLocator,
@@ -12,7 +13,7 @@ const emit = defineEmits<{ view: [locator: MaterialLocator] }>();
     <dt>工厂名称</dt>
     <dd>{{ fields.factoryName }}</dd>
     <dt>统一社会信用代码</dt>
-    <dd>{{ fields.unifiedSocialCreditCode }}</dd>
+    <dd><DeskCode :value="fields.unifiedSocialCreditCode" /></dd>
     <dt>联系人</dt>
     <dd>{{ sensitive?.contactName ?? fields.contactNameMasked }}</dd>
     <dt>联系电话</dt>
@@ -28,7 +29,7 @@ const emit = defineEmits<{ view: [locator: MaterialLocator] }>();
     <dt>备注</dt>
     <dd>{{ fields.remark || "未填写" }}</dd>
     <dt>资质及照片</dt>
-    <dd>
+    <dd class="desk-form-actions">
       <el-button @click="emit('view', fields.factoryAvatar)">头像</el-button
       ><el-button @click="emit('view', fields.businessLicense)"
         >营业执照</el-button
@@ -44,35 +45,12 @@ const emit = defineEmits<{ view: [locator: MaterialLocator] }>();
       <article v-for="(c, i) in fields.cases" :key="i">
         <strong>{{ c.title }}</strong>
         <p>{{ c.description }}</p>
-        <el-button v-for="(p, j) in c.images" :key="j" @click="emit('view', p)"
-          >案例图 {{ j + 1 }}</el-button
-        >
+        <div class="desk-form-actions">
+          <el-button v-for="(p, j) in c.images" :key="j" @click="emit('view', p)"
+          >案例图 {{ j + 1 }}</el-button>
+        </div>
       </article>
       <span v-if="!fields.cases.length">未填写案例</span>
     </dd>
   </dl>
 </template>
-<style scoped>
-.factory-fields {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1fr);
-  font-size: 14px;
-  line-height: 1.65;
-  gap: 16px 12px;
-}
-.factory-fields dt {
-  color: #777;
-}
-.factory-fields dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.factory-fields article {
-  padding: 12px;
-  background: #f7f8fa;
-  margin-bottom: 12px;
-}
-.factory-fields .el-button {
-  margin: 4px;
-}
-</style>

@@ -1,3 +1,5 @@
+const { creditSummary, phoneSummary, previewMaterials } = require("../../services/factory-material-display");
+const { hint } = require("../../services/form-error");
 const api = require("../../services/factory");
 require("../../session/page")({
   data: { profile: null, fields: null, message: "", busy: false, casesOpen: false, creditSummary: "", categorySummary: "", caseSummary: "" },
@@ -8,8 +10,15 @@ require("../../session/page")({
     this.setData({ busy: true });
     try {
       const p = await api.request("factory-profile");
-      const f=p.materials,code=f.unifiedSocialCreditCode||"";
-      this.setData({ profile:p,fields:f,message:"",creditSummary:code.length>6?code.slice(0,4)+"**********"+code.slice(-2):code,categorySummary:(f.specialtyCategoryNames||[]).join("、")||"未填写",caseSummary:(f.cases||[]).map(c=>c.title||c.description||"图片案例").join("、")||"未填写" });
+      const f = p.materials;
+      this.setData({
+        profile:p, fields:f, message:"",
+        initial:Array.from(f.factoryName || "厂")[0],
+        creditSummary:creditSummary(f.unifiedSocialCreditCode),
+        phoneText:phoneSummary(f.contactPhone),
+        categorySummary:(f.specialtyCategoryNames || []).join("、") || "未填写",
+        caseSummary:(f.cases || []).map(c => c.title || c.description || "图片案例").join("、") || "未填写",
+      });
     } catch (e) {
       this.setData({ message: e.message });
     } finally {
@@ -24,17 +33,12 @@ require("../../session/page")({
       const code=await api.request("factory-wechat-account/store-code","POST");
       if(session.isCurrent(owner))wx.previewImage({current:code.imageUrl, urls:[code.imageUrl]});
     } catch(error) {
-      this.setData({message:error.reason==="QR_GENERATION_UNAVAILABLE" ? "正式店铺码暂时无法生成，请稍后重试。" : error.message});
+      hint(error.reason==="QR_GENERATION_UNAVAILABLE" ? "正式店铺码暂时无法生成，请稍后重试。" : error.message);
     } finally {this.setData({loadingCode:false});}
   },
   toggleCases() { this.setData({casesOpen:!this.data.casesOpen}); },
-  async photos() {
-    try {
-      const photos=this.data.fields?this.data.fields.factoryPhotos:[];
-      if(!photos.length)return;
-      const urls=await Promise.all(photos.map(locator=>api.request("factory-materials/view","POST",locator).then(r=>r.url)));
-      wx.previewImage({urls});
-    } catch(e) { this.setData({message:e.message}); }
+  photos() {
+    return previewMaterials(this.data.fields?.factoryPhotos || []).catch(error => hint(error.message));
   },
   edit() {
     if(!this.data.profile||!this.data.profile.canEdit)return;
@@ -46,18 +50,7 @@ require("../../session/page")({
   phone() {
     wx.navigateTo({ url: "/pages/factory/phone" });
   },
-  async preview(e) {
-    try {
-      const url = (
-        await api.request(
-          "factory-materials/view",
-          "POST",
-          e.currentTarget.dataset.locator,
-        )
-      ).url;
-      wx.previewImage({ urls: [url] });
-    } catch (e) {
-      this.setData({ message: e.message });
-    }
+  preview(e) {
+    return previewMaterials([e.currentTarget.dataset.locator]).catch(error => hint(error.message));
   },
 });

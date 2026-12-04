@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import { useConfirmation } from "../../plugins/modal";
+import DeskConfirmation from "../../components/DeskConfirmation.vue";
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
+import DeskDialog from "../../components/DeskDialog.vue";
+import ImagePreview from "../../components/ImagePreview.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskQueueMetrics from "../../components/DeskQueueMetrics.vue";
@@ -6,9 +12,9 @@ import DeskPager from "../../components/DeskPager.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import "element-plus/es/components/tag/style/css";
 import DeskPanel from "../../components/DeskPanel.vue";
-import { displayTime } from "../verification/display-time";
+import { formatDateTime as displayTime } from "../../utils/format";
 import { ref, computed, onMounted, onUnmounted } from "vue";
-import { ElMessageBox, ElTag, ElCheckbox, ElDialog } from "element-plus";
+import { ElTag, ElCheckbox } from "element-plus";
 import { api, refreshCsrf, isStale, errorText } from "../../api/http";
 import { me, explain } from "../../session/state";
 import { useSessionView } from "../../session/view";
@@ -26,6 +32,12 @@ import type {
   ChangeSensitiveResult,
   ReviewRecovery,
 } from "../../api/factory-types";
+const introductions: Record<string, string> = {
+  "invitations": "首次提交前有效。只允许作废尚未提交的邀请码，已锁定码不会释放给其他人，列表不展示完整码。",
+  "onboarding": "核对工厂原始填报资料与资质照片。所有审核与敏感信息查看均写入审计，驳回后原微信账号可修改重提。",
+  "changes": "全量资料先审核后生效，原资料在待审及驳回时保持不变。详情按「申请时 / 拟变更 / 当前生效」三栏对照。",
+  "profiles": "只读查询工厂主体、主账号与经营状态。工厂入驻与资料变更请从对应审核菜单进入。",
+};
 const props = defineProps<{
   kind: "invitations" | "onboarding" | "changes" | "profiles";
 }>();
@@ -350,12 +362,9 @@ async function revoke(row: Invitation) {
   if (busy.value || unknown.value) return;
   const owner = view.capture();
   try {
-    const { value } = await ElMessageBox.prompt(
+    const value = await promptReason(
       `请填写作废尾号 ${row.suffix} 的原因。提交过入驻申请的邀请码不可作废。`,
-      "作废邀请码",
-      {
-        inputValidator: (v) => (!!v?.trim() && v.trim().length <= 255) || "请填写1～255字原因",
-      }
+      "作废邀请码", "确认作废", 255
     );
     if (!view.current(owner)) return;
     remember({
@@ -382,9 +391,9 @@ async function review(approve: boolean) {
   }
   const owner = view.capture();
   try {
-    await ElMessageBox.confirm(
+    await confirm(
       approve ? "确认按当前资料执行批准？" : "确认驳回？申请人将能查看驳回原因并修改资料。",
-      approve ? "批准申请" : "驳回申请"
+      approve ? "批准申请" : "驳回申请", approve ? "确认批准" : "确认驳回", approve ? "primary" : "danger"
     );
     if (!view.current(owner)) return;
     const body = approve
@@ -462,6 +471,7 @@ function resetFilters() {
   page.value = 1;
   return load();
 }
+const { confirm, finish, question, promptReason } = useConfirmation();
 </script>
 <template>
   <section class="factory-panel">
@@ -470,9 +480,7 @@ function resetFilters() {
         <h1>{{ config.title }}{{ selected ? "详情" : "" }}</h1>
         <p>
           {{
-            kind === "profiles"
-              ? "查看工厂主体、主账号和经营状态。"
-              : "以申请快照和当前资料为依据，所有审核与敏感查看均留痕。"
+            introductions[kind]
           }}
         </p>
       </div>
@@ -482,6 +490,7 @@ function resetFilters() {
           <el-button @click="load" :loading="busy">刷新</el-button>
           <el-button
             v-if="kind === 'invitations' && allow('manage')"
+            class="desk-primary"
             type="primary"
             :disabled="busy || unknown"
             @click="createOpen = true">
@@ -500,10 +509,7 @@ function resetFilters() {
       <el-button v-if="!command" @click="resume" :disabled="busy">重填原操作内容</el-button>
       <el-button v-if="command" @click="send" :disabled="busy">使用原编号重试</el-button>
     </el-alert>
-    <el-dialog
-      class="desk-dialog"
-      align-center
-      append-to-body
+    <DeskDialog mode="edit"
       v-if="kind === 'invitations' && allow('manage')"
       v-model="createOpen"
       :close-on-click-modal="false"
@@ -527,20 +533,20 @@ function resetFilters() {
         <el-button :disabled="busy" @click="createOpen = false">取消</el-button>
         <el-button type="primary" :loading="busy" @click="create">确认生成</el-button>
       </template>
-    </el-dialog>
-    <el-dialog v-if="invite" :model-value="true" title="邀请码生成结果" class="desk-dialog"
-      align-center append-to-body width="min(480px, 92vw)" @close="clearSensitive">
-      <strong v-if="invite.codeAvailability === 'available'">{{ invite.inviteCode }}</strong>
+    </DeskDialog>
+    <DeskDialog mode="view" v-if="invite" :model-value="true" title="邀请码生成结果"
+      width="min(480px, 92vw)" @close="clearSensitive">
+      <strong v-if="invite.codeAvailability === 'available'"><DeskCode :value="invite.inviteCode" /></strong>
       <p v-else>邀请码明文已不可恢复，可查看后缀和到期时间。</p>
       <p>尾号 {{ invite.invitation.suffix }} · 到期 {{ displayTime(invite.invitation.expireAt) }}</p>
       <p v-if="invite.codeAvailability === 'available'">请及时复制并转交申请人，完整邀请码仅限时可见。</p>
       <template #footer><el-button type="primary" @click="clearSensitive">完成</el-button></template>
-    </el-dialog>
-    <el-dialog v-if="revokedSuffix" :model-value="true" title="邀请码已作废" class="desk-dialog"
-      align-center append-to-body width="min(480px, 92vw)" @close="revokedSuffix = ''">
+    </DeskDialog>
+    <DeskDialog mode="view" v-if="revokedSuffix" :model-value="true" title="邀请码已作废"
+      width="min(480px, 92vw)" @close="revokedSuffix = ''">
       <p>尾号 {{ revokedSuffix }} 的邀请码已作废，使用记录已保留。</p>
       <template #footer><el-button type="primary" @click="revokedSuffix = ''">返回列表</el-button></template>
-    </el-dialog>
+    </DeskDialog>
     <DeskQueueMetrics v-if="!selected" />
     <DeskPanel
       v-if="!selected"
@@ -600,40 +606,44 @@ function resetFilters() {
         <template v-if="kind === 'invitations'">
           <el-table-column prop="suffix" label="邀请码后缀" />
           <el-table-column label="状态">
-            <template #default="{ row }">{{ labels[row.inviteStatus] }}</template>
+            <template #default="{ row }"><StatusTag :code="row.inviteStatus" :label="labels[row.inviteStatus]" /></template>
           </el-table-column>
           <el-table-column label="到期时间">
             <template #default="{ row }">{{ displayTime(row.expireAt) }}</template>
           </el-table-column>
           <el-table-column label="锁定账号">
-            <template #default="{ row }">{{ row.lockedByUserId || "—" }}</template>
+            <template #default="{ row }"><DeskCode :value="row.lockedByUserId" /></template>
           </el-table-column>
           <el-table-column label="已提交申请">
             <template #default="{ row }">{{ row.hasSubmittedApplication ? "是" : "否" }}</template>
           </el-table-column>
         </template>
         <template v-else-if="kind === 'profiles'">
-          <el-table-column prop="id" label="工厂 ID" />
+          <el-table-column label="工厂 ID" min-width="150">
+            <template #default="{ row }"><DeskCode :value="row.id" /></template>
+          </el-table-column>
           <el-table-column prop="materials.factoryName" label="工厂名称" min-width="145" />
-          <el-table-column prop="ownerUserId" label="主账号 ID" />
+          <el-table-column label="主账号 ID">
+            <template #default="{ row }"><DeskCode :value="row.ownerUserId" /></template>
+          </el-table-column>
           <el-table-column prop="materials.contactPhoneMasked" label="联系电话" min-width="112" />
           <el-table-column label="主营品类">
             <template #default="{ row }">
               {{ row.materials.specialtyCategoryNames.join("、") || "—" }}
             </template>
           </el-table-column>
-          <el-table-column label="道具 SKU 数"><template #default>未提供</template></el-table-column>
-          <el-table-column label="进行中订单"><template #default>未提供</template></el-table-column>
+          <el-table-column align="right" label="道具 SKU 数"><template #default><span class="desk-missing">—</span></template></el-table-column>
+          <el-table-column align="right" label="进行中订单"><template #default><span class="desk-missing">—</span></template></el-table-column>
           <el-table-column label="工厂状态" width="86">
             <template #default="{ row }">
-              <el-tag size="small" :type="row.factoryStatus === 'active' ? 'success' : 'info'">
-                {{ labels[row.factoryStatus] }}
-              </el-tag>
+              <StatusTag :code="row.factoryStatus" />
             </template>
           </el-table-column>
         </template>
         <template v-else>
-          <el-table-column v-if="kind === 'onboarding'" prop="applicationNo" label="申请编号" />
+          <el-table-column v-if="kind === 'onboarding'" label="申请编号">
+            <template #default="{ row }"><DeskCode :value="row.applicationNo" /></template>
+          </el-table-column>
           <el-table-column prop="factoryName" label="工厂名称" />
           <el-table-column prop="applicantNickname" label="申请人" />
           <el-table-column v-if="kind === 'onboarding'" prop="creditCodeMasked" label="信用代码摘要" />
@@ -647,12 +657,11 @@ function resetFilters() {
           </el-table-column>
           <el-table-column label="审核状态">
             <template #default="{ row }">
-              <span class="desk-status" :class="row.auditStatus">{{ labels[row.auditStatus] }}</span>
+              <StatusTag :code="row.auditStatus" :label="labels[row.auditStatus]" />
             </template>
           </el-table-column>
         </template>
-        <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false">
-          <template #default="{ row }">
+        <template #actions="{ row }">
             <el-button
               v-if="kind !== 'invitations'"
               link
@@ -671,7 +680,6 @@ function resetFilters() {
             </el-button>
             <span v-else>—</span>
           </template>
-        </el-table-column>
       </DeskTable>
       <DeskPager
         :page="page"
@@ -684,7 +692,7 @@ function resetFilters() {
     </DeskPanel>
     <section v-if="selected" class="record-panel">
       <template v-if="selected">
-        <p>记录编号 {{ selected.id }}</p>
+        <p>记录编号 <DeskCode :value="selected.id" /></p>
         <el-button v-if="allow('sensitive')" @click="reveal">查看联系信息（留痕）</el-button>
         <template v-if="onboarding">
           <el-alert :title="labels[onboarding.auditStatus] || ''" :closable="false" />
@@ -692,7 +700,7 @@ function resetFilters() {
           <Fields :fields="onboarding.materials" :sensitive="sensitive || undefined" @view="showImage" />
           <h3>确认的规则版本</h3>
           <p v-for="rule in onboarding.acceptedRules" :key="rule.documentId">
-            {{ rule.documentId }} · {{ rule.version }} · {{ rule.contentHash }}
+            <DeskCode :value="rule.documentId" /> · {{ rule.version }} · {{ rule.contentHash }}
           </p>
           <p v-if="!onboarding.caseId">申请已保存，审核案件等待补建。</p>
         </template>
@@ -722,7 +730,7 @@ function resetFilters() {
         <template v-if="profile">
           <p>
             资料版本 {{ profile.profileVersion }} ·
-            {{ labels[profile.factoryStatus] }}
+            <StatusTag :code="profile.factoryStatus" :label="labels[profile.factoryStatus]" />
           </p>
           <Fields :fields="profile.materials" :sensitive="sensitive || undefined" @view="showImage" />
         </template>
@@ -749,71 +757,15 @@ function resetFilters() {
         </div>
       </template>
     </section>
-    <el-dialog
-      class="desk-dialog"
+    <DeskDialog mode="view"
+
       align-center
       append-to-body
       :model-value="!!picture"
       @close="picture = null"
       title="授权材料（短时有效）">
-      <img v-if="picture" :src="picture.url" alt="授权查看的工厂材料" class="material-image" />
-    </el-dialog>
+      <ImagePreview v-if="picture" :urls="[picture.url]" alt="授权查看的工厂材料" />
+    </DeskDialog>
   </section>
+  <DeskConfirmation :question="question" @finish="finish" />
 </template>
-<style scoped>
-.factory-panel {
-  min-width: 0;
-}
-.factory-panel header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.factory-panel h1 {
-  margin: 8px 0;
-  font-size: 24px;
-}
-.factory-panel header p,
-.factory-panel small {
-  color: #737b87;
-}
-.filters,
-.paging {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 24px 0;
-  flex-wrap: wrap;
-}
-.comparison {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-}
-.comparison section {
-  padding: 16px;
-  background: #fafafa;
-}
-.review {
-  position: sticky;
-  bottom: 0;
-  background: white;
-  padding: 20px;
-  border-top: 1px solid #ddd;
-}
-.review .el-textarea {
-  margin-bottom: 16px;
-}
-.material-image {
-  max-width: 100%;
-  max-height: 70vh;
-}
-.paging {
-  justify-content: flex-end;
-}
-@media (max-width: 1100px) {
-  .comparison {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

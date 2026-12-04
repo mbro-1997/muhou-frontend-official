@@ -1,16 +1,18 @@
 <script setup lang="ts">
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
+import ImagePreview from "../../components/ImagePreview.vue";
 import DeskPanel from "../../components/DeskPanel.vue";
-import "../trading/trading.css";
 import { ref, computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../../api/http";
 import { me } from "../../session/state";
 import { useSessionView } from "../../session/view";
-import { command, tradeError, money } from "../../api/trading";
+import { command, tradeError, money, time } from "../../api/trading";
 import type { PageResult } from "../../api/trading-types";
 interface Evidence {
   materialId: string;
@@ -69,7 +71,7 @@ const rows = ref<Row[]>([]),
   resolution = ref("record_only"),
   goods = ref(0),
   freight = ref(0),
-  preview = ref("");
+  preview = ref<{ url: string; file: Evidence }>();
 const labels: Record<string, string> = {
   draft: "草稿",
   submitted: "待处理",
@@ -122,7 +124,7 @@ function reset() {
   status.value = "";
   busy.value = false;
   error.value = "";
-  preview.value = "";
+  preview.value = undefined;
   page.value = 1;
   total.value = 0;
 }
@@ -145,7 +147,7 @@ async function run(work: (current: () => boolean) => Promise<void>) {
 function show(r: Row) {
   contact.value = "";
   detail.value = r;
-  preview.value = "";
+  preview.value = undefined;
   remark.value = "";
   decision.value = "approved";
   resolution.value = "record_only";
@@ -162,7 +164,7 @@ function read(next: number) {
       page.value = next;
       total.value = Number(p.total);
       detail.value = null;
-      preview.value = "";
+      preview.value = undefined;
     }
   });
 }
@@ -201,7 +203,7 @@ function evidence(file: Evidence) {
     const r = await api<{ url: string }>(
       "/api/admin/custom-orders/" + detail.value!.orderId + "/materials/" + file.materialId + "/view"
     );
-    if (cur()) preview.value = r.url;
+    if (cur()) preview.value = { url: r.url, file };
   });
 }
 function submit() {
@@ -251,14 +253,14 @@ function resetFilters() {
 <template>
   <main class="trade-admin">
     <header class="desk-head">
-      <h1>{{ ext ? "定制交付延期" : "定制售后" }}{{ detail ? "详情" : "" }}</h1>
+      <div><h1>{{ ext ? "定制交付延期" : "定制售后" }}{{ detail ? "详情" : "" }}</h1><p v-if="!detail">{{ ext ? "审核工厂提交的定制订单交付延期申请。审核前核验原承诺交付日、证明材料与最新订单状态。" : "集中办理定制购买订单的售后争议。沟通表单仅留痕记录，处置结论与退款分配通过独立办理动作提交。" }}</p></div>
       <el-button
         v-if="detail"
         :disabled="busy"
         @click="
           detail = null;
           context = null;
-          preview = '';
+          preview = undefined;
         ">
         返回列表
       </el-button>
@@ -282,32 +284,34 @@ function resetFilters() {
           </el-select>
         </el-form-item>
       </DeskFilters>
-      <DeskTable :data="rows" :empty-text="busy ? '正在读取…' : error ? '读取失败' : '暂无符合条件的申请'">
-        <el-table-column label="申请编号" min-width="138" prop="id" />
-        <el-table-column label="定制订单" min-width="94" prop="orderId" />
-        <el-table-column v-if="ext" label="原交付日 / 申请交付日" min-width="94">
-          <template #default="{ row: r }">{{ r.originalDate }} → {{ r.requestedDate }}</template>
+      <DeskTable :action-width="104" :data="rows" :empty-text="busy ? '正在读取…' : error ? '读取失败' : '暂无符合条件的申请'">
+        <el-table-column label="申请编号" min-width="138">
+          <template #default="{ row }"><DeskCode :value="row.id" /></template>
+        </el-table-column>
+        <el-table-column label="定制订单" min-width="94">
+          <template #default="{ row }"><DeskCode :value="row.orderId" /></template>
+        </el-table-column>
+        <el-table-column v-if="ext" label="原交付日 / 申请交付日" min-width="192">
+          <template #default="{ row: r }">{{ r.originalDate }} → <strong>{{ r.requestedDate }}</strong></template>
         </el-table-column>
         <el-table-column label="申请内容" min-width="94">
           <template #default="{ row: r }">{{ r.reason || r.problem }}</template>
         </el-table-column>
         <el-table-column label="状态" min-width="94">
-          <template #default="{ row: r }">{{ labels[r.state] }}</template>
+          <template #default="{ row: r }"><StatusTag :code="r.state" :label="labels[r.state]" /></template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-          <template #default="{ row: r }">
-            <el-button :disabled="busy" @click="open(r.id)" size="small" link class="desk-row-link">
-              查看
-            </el-button>
-          </template>
-        </el-table-column>
+        <template #actions="{ row: r }">
+          <el-button :disabled="busy" @click="open(r.id)" size="small" link class="desk-row-link">
+            查看
+          </el-button>
+        </template>
       </DeskTable>
 
       <DeskPager :page="page" :total="total" :busy="busy" @turn="read(page + $event)" />
     </DeskPanel>
     <section v-if="detail" class="panel">
-      <h2>{{ ext ? "延期申请" : "售后申请" }} · {{ labels[detail.state] }}</h2>
-      <p>订单 {{ detail.orderId }}</p>
+      <h2>{{ ext ? "延期申请" : "售后申请" }} · <StatusTag :code="detail.state" :label="labels[detail.state]" /></h2>
+      <p>订单 <DeskCode :value="detail.orderId" /></p>
       <p v-if="ext">{{ detail.originalDate }} → {{ detail.requestedDate }}　{{ detail.reason }}</p>
       <p v-else>
         {{ detail.problem }} · 买家诉求
@@ -317,27 +321,28 @@ function resetFilters() {
       <el-button v-for="f in detail.evidence" :key="f.materialId" :disabled="busy" @click="evidence(f)">
         {{ f.name }}
       </el-button>
-      <a v-if="preview" :href="preview" target="_blank" rel="noopener">打开材料</a>
+      <ImagePreview v-if="preview?.file.type === 'image'" :urls="[preview.url]" :alt="preview.file.name" />
+      <a v-else-if="preview" :href="preview.url" target="_blank" rel="noopener">打开材料</a>
       <template v-if="!ext">
         <p>
           可退商品 ¥{{ money(detail.goodsAvailableFen) }}　可退运费 ¥{{ money(detail.freightAvailableFen) }}
         </p>
         <p>本次核准商品 ¥{{ money(detail.goodsRefundFen) }}　运费 ¥{{ money(detail.freightRefundFen) }}</p>
-        <p v-if="detail.refundId">原退款单 {{ detail.refundId }}</p>
-        <p v-if="detail.replacementDeliveryId">返工交付记录 {{ detail.replacementDeliveryId }}</p>
+        <p v-if="detail.refundId">原退款单 <DeskCode :value="detail.refundId" /></p>
+        <p v-if="detail.replacementDeliveryId">返工交付记录 <DeskCode :value="detail.replacementDeliveryId" /></p>
       </template>
       <section v-if="context">
         <section v-if="context.factoryStatements.length">
           <h3>工厂提交的事实与凭证</h3>
           <div v-for="s in context.factoryStatements" :key="s.id">
-            {{ s.at }}　{{ s.summary }}
+            {{ time(s.at) }}　{{ s.summary }}
             <el-button v-for="f in s.evidence" :key="f.materialId" @click="evidence(f)">
               {{ f.name }}
             </el-button>
           </div>
         </section>
         <h3>事项沟通</h3>
-        <p v-for="n in context.notes" :key="n.id">{{ n.at }}　{{ n.summary }}</p>
+        <p v-for="n in context.notes" :key="n.id">{{ time(n.at) }}　{{ n.summary }}</p>
         <form
           v-if="
             me?.permissions.includes('admin:case:contact-record') &&

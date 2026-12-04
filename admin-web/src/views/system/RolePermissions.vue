@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import DeskCode from "../../components/DeskCode.vue";
+import { shortCode } from "../../utils/format";
+import { branchIds, filterTree } from "../../utils/menu-tree";
+import { computed, ref, watch } from "vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPanel from "../../components/DeskPanel.vue";
 import type { Menu } from "../../session/state";
@@ -12,6 +15,7 @@ const props = defineProps<{
   selection: string[];
   hasDirectory: boolean;
   editable: boolean;
+  changeSummary: string;
 }>();
 const emit = defineEmits<{ "update:selection": [ids: string[]] }>();
 const columns = [
@@ -25,6 +29,7 @@ type ColumnKey = (typeof columns)[number]["key"];
 type GrantRow = {
   id: string;
   name: string;
+  permissionCode?: string | null;
   column: ColumnKey | null;
   children: GrantRow[];
   totals: Record<ColumnKey, number>;
@@ -64,9 +69,19 @@ function nodeRow(node: GrantNode): GrantRow {
     / (review|sensitive|manage|export|read|list|view)$/,
     (_, code: string) => " · " + actionNames[code]
   );
-  return { id: node.id, name, column, totals, granted, children };
+  return { id: node.id, name, permissionCode: node.permissionCode, column, totals, granted, children };
 }
 const rows = computed(() => props.nodes.map(nodeRow));
+const keyword = ref("");
+const expandedKeys = ref<string[]>([]);
+const filteredRows = computed(() => {
+  const term = keyword.value.trim().toLowerCase();
+  return term ? filterTree(rows.value, row => [row.name, row.permissionCode, row.id]
+    .some(value => value?.toLowerCase().includes(term))) : rows.value;
+});
+watch(keyword, () => {
+  expandedKeys.value = keyword.value.trim() ? branchIds(filteredRows.value) : [];
+});
 function toggle(id: string, checked: boolean) {
   if (!props.editable) return;
   const next = new Set(props.selection);
@@ -85,7 +100,13 @@ function toggle(id: string, checked: boolean) {
       :title="roleName + ' · 菜单与按钮授权'"
       :meta="hasDirectory ? nodes.length + ' 个一级节点 · 已授权 / 总项' : undefined">
       <slot />
-      <DeskTable :data="rows" row-key="id" empty-text="暂无可显示的授权节点" class="permission-matrix">
+      <div class="tree-toolbar">
+        <el-input v-model="keyword" clearable aria-label="筛选权限节点" placeholder="搜索名称或权限码" />
+        <el-button @click="expandedKeys = branchIds(filteredRows)">全部展开</el-button>
+        <el-button @click="expandedKeys = []">全部折叠</el-button>
+        <span aria-live="polite">{{ changeSummary }}</span>
+      </div>
+      <DeskTable :data="filteredRows" :expand-row-keys="expandedKeys" row-key="id" empty-text="暂无可显示的授权节点" class="permission-matrix">
         <el-table-column :label="hasDirectory ? '菜单组' : '菜单节点编号'" min-width="205">
           <template #default="{ row }">
             <el-checkbox
@@ -93,9 +114,11 @@ function toggle(id: string, checked: boolean) {
               :model-value="selectedIds.has(row.id)"
               :disabled="!editable"
               @change="toggle(row.id, $event === true)">
-              {{ row.name }}
+              {{ row.name === row.id ? shortCode(row.id) : row.name }}
             </el-checkbox>
             <span v-else>{{ row.name }}</span>
+            <small v-if="row.column === 'sensitive'" class="sensitive-label">敏感独立勾选</small>
+            <DeskCode v-if="row.name === row.id" :value="row.id" copy-only />
           </template>
         </el-table-column>
         <template v-if="hasDirectory">
@@ -115,7 +138,7 @@ function toggle(id: string, checked: boolean) {
                 @change="toggle(row.id, $event === true)" />
               <span
                 v-else-if="row.totals[col.key]"
-                :class="['permission-count', { complete: row.granted[col.key] === row.totals[col.key] }]"
+                :class="['permission-count', { sensitive: col.key === 'sensitive', complete: row.granted[col.key] === row.totals[col.key] }]"
                 :title="'已授权 ' + row.granted[col.key] + ' 项，共 ' + row.totals[col.key] + ' 项'">
                 {{ row.granted[col.key] }} / {{ row.totals[col.key] }}
               </span>
@@ -127,69 +150,3 @@ function toggle(id: string, checked: boolean) {
     </DeskPanel>
   </div>
 </template>
-
-<style scoped>
-.permission-layout {
-  display: grid;
-  grid-template-columns: minmax(148px, 19%) minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-}
-.permission-layout > .desk-panel {
-  margin: 0;
-}
-.role-current {
-  margin: 8px;
-  padding: 12px;
-  border-radius: 4px;
-  background: #fff8c4;
-  color: #182230;
-  font-weight: 650;
-}
-.permission-matrix {
-  width: 100%;
-}
-.permission-matrix :deep(.el-checkbox) {
-  max-width: 100%;
-  margin-right: 0;
-  height: auto;
-  min-height: 28px;
-}
-.permission-matrix :deep(.el-checkbox__label) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.5;
-}
-.permission-matrix :deep(.el-table__row--level-0) {
-  font-weight: 650;
-}
-.permission-matrix :deep(.el-table__expand-icon) {
-  cursor: pointer;
-}
-.permission-count {
-  display: inline-block;
-  min-width: 36px;
-  padding: 1px 5px;
-  border-radius: 3px;
-  color: #475467;
-  background: #f4f6f8;
-  font-variant-numeric: tabular-nums;
-}
-.permission-count.complete {
-  background: #fff5b5;
-  color: #514514;
-}
-.permission-layout :deep(.el-checkbox) {
-  --el-checkbox-checked-bg-color: #ffe100;
-  --el-checkbox-checked-input-border-color: #c5ab00;
-  --el-checkbox-checked-icon-color: #111827;
-}
-.no-grant {
-  color: #98a2b3;
-}
-@media (max-width: 950px) {
-  .permission-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-</style>

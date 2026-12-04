@@ -1,0 +1,12 @@
+.page-pad {
+  padding: 16px 18px calc(24px + env(safe-area-inset-bottom));
+}
+.with-tabs {
+  padding-bottom: calc(90px + env(safe-area-inset-bottom));
+}
+
+.mj-warm-header { background:linear-gradient(145deg,var(--mj-brand-soft),var(--mj-paper)); }
+.mj-dark-header { background:linear-gradient(180deg,var(--mj-ink),var(--mj-hero-end)); color:var(--mj-paper); }
+
+/* 操作组保留页面的按钮比例，固定定位与安全区由底栏组件负责。 */
+.mj-actions { width:100%; min-width:0; box-sizing:border-box; }

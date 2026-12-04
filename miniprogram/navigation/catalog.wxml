@@ -1,18 +1,69 @@
 <view class="home-page {{catalogTabRoot ? 'with-tabs' : 'catalog-page'}}" bindtouchstart="activity">
-<view class="search"><view class="magnifier"></view><input adjust-position="{{false}}" always-embed placeholder="搜索道具名称" maxlength="128" value="{{keyword}}" bindinput="input" bindconfirm="search"/><button class="search-button" bindtap="search">搜索</button></view>
-<view wx:if="{{optionsMessage && !message}}" class="feed-state">筛选项读取失败　{{optionsMessage}}<button bindtap="refresh">重新读取</button></view>
-<view wx:if="{{styleOpen || typeOpen}}" class="mj-dropdown-dismiss" catchtap="closeFilters"></view>
-<view class="filter-card"><view class="mj-dropdown-anchor {{styleOpen?'mj-dropdown-open':''}}"><view class="style-filter-row" bindtap="toggleStyles"><text class="filter-label">风格</text><view class="selected-styles"><text wx:if="{{!styleCodes.length}}" class="style-chip unselected">全部风格</text><block wx:for="{{options.styles}}" wx:key="code"><text wx:if="{{item.selected}}" class="style-chip">{{item.label}}</text></block></view><text>{{styleOpen?'▴':'▾'}}</text></view>
-<view wx:if="{{styleOpen}}" class="home-options mj-dropdown-panel"><view class="home-options-heading"><text>最多选3个，匹配任一风格</text><text>已选 {{styleCodes.length}}/3</text></view><scroll-view scroll-y class="home-options-scroll"><view wx:for="{{options.styles}}" wx:key="code" class="home-option {{item.selected?'chosen':''}}" data-code="{{item.code}}" bindtap="style"><text>{{item.label}}</text><text class="home-option-check">{{item.selected?'✓':''}}</text></view><view wx:if="{{!options.styles.length}}" class="home-option"><mj-loading wx:if="{{busy}}" label="正在加载风格"/><text wx:else>暂无可选风格</text></view></scroll-view></view>
-</view><view class="mj-dropdown-anchor {{typeOpen?'mj-dropdown-open':''}}"><view class="type-reset-row"><view class="dropdown" bindtap="toggleTypes"><text class="small">类型</text><view class="type-value"><text>{{typeLabel}}</text><text>{{typeOpen?'▴':'▾'}}</text></view></view><view class="reset" bindtap="reset"><text>重置</text></view></view>
-<scroll-view wx:if="{{typeOpen}}" scroll-y class="home-options home-options-scroll mj-dropdown-panel"><view class="home-option {{!typeCode?'chosen':''}}" data-code="" bindtap="chooseType"><text>全部类型</text><text>{{!typeCode?'✓':''}}</text></view><view wx:for="{{options.types}}" wx:key="code" class="home-option {{typeCode===item.code?'chosen':''}}" data-code="{{item.code}}" bindtap="chooseType"><text>{{item.label}}</text><text>{{typeCode===item.code?'✓':''}}</text></view></scroll-view></view></view>
-<view class="rent-card"><view><view class="rent-title">我要租道具</view><view class="rent-description">{{rental?startDate+' 至 '+endDate:'选择取还日期，查看这段时间可租的道具。'}}</view></view><button class="rent-btn primary" bindtap="dates">选择租期</button></view>
-<view wx:if="{{rental}}" class="rent-card"><view><view class="rent-title">{{currentChecklist?currentChecklist.name:'当前清单'}}</view><view class="rent-description">{{currentChecklist?'已加入 '+currentChecklist.quantityTotal+' 件 · 保存清单不锁库存':planningMessage}}</view></view><button class="rent-btn" bindtap="openChecklist">查看清单</button></view><view class="section-head">道具浏览</view><view wx:if="{{message}}" class="feed-state">{{message}}<button bindtap="refresh">重试</button></view><prop-grid wx:if="{{feedState!=='blocked'}}" items="{{items}}" state="{{feedState}}" bindopen="open" bindjoinscheme="joinScheme" bindinaccessible="inaccessible"/>
-<view wx:if="{{items.length && feedState!=='blocked'}}" class="feed-state mj-list-end">
-<mj-loading wx:if="{{moreState==='loading'}}" label="正在加载更多道具"/>
-<button wx:elif="{{moreState==='error'}}" bindtap="retryMore">加载失败，点击重试</button>
-<text wx:elif="{{moreState==='end'}}">没有更多</text>
-</view>
-</view>
+  <view class="catalog-dock">
+    <view class="search">
+      <view class="magnifier" aria-hidden="true"></view>
+      <input adjust-position="{{false}}" always-embed placeholder="搜索道具名称" maxlength="128" value="{{keyword}}" bindinput="input" bindconfirm="search" confirm-type="search"/>
+      <button class="search-button" bindtap="search">搜索</button>
+    </view>
+    <view wx:if="{{optionsMessage && !message}}" class="feed-state">筛选项读取失败　{{optionsMessage}}<button bindtap="refresh">重新读取</button></view>
+    <view wx:if="{{styleOpen || typeOpen}}" class="mj-dropdown-dismiss catalog-scrim" catchtap="closeFilters"></view>
+    <view class="filter-strip mj-dropdown-anchor {{styleOpen || typeOpen ? 'mj-dropdown-open' : ''}}">
+      <button class="filter-pill style-filter-row {{styleOpen || styleCodes.length ? 'active' : ''}}" bindtap="toggleStyles" aria-expanded="{{styleOpen}}">
+        <text>风格</text><text class="pill-value">{{styleCodes.length ? '已选 '+styleCodes.length : '全部'}}</text><view class="chev {{styleOpen?'up':''}}"></view>
+      </button>
+      <button class="filter-pill dropdown {{typeOpen || typeCode ? 'active' : ''}}" bindtap="toggleTypes" aria-expanded="{{typeOpen}}">
+        <text>类型</text><text class="pill-value">{{typeCode ? typeLabel : '全部'}}</text><view class="chev {{typeOpen?'up':''}}"></view>
+      </button>
+      <button class="reset" bindtap="reset">重置</button>
+      <view wx:if="{{styleOpen}}" class="home-options mj-dropdown-panel">
+        <view class="options-head"><text>最多选 3 个，匹配任一风格</text><text>已选 {{styleCodes.length}}/3</text></view>
+        <scroll-view scroll-y class="options-scroll">
+          <view wx:for="{{options.styles}}" wx:key="code" class="home-option {{item.selected?'chosen':''}}" data-code="{{item.code}}" bindtap="style" aria-role="checkbox" aria-checked="{{item.selected}}">
+            <text>{{item.label}}</text><text wx:if="{{item.selected}}" class="check">✓</text>
+          </view>
+          <view wx:if="{{!options.styles.length}}" class="home-option"><mj-loading wx:if="{{busy}}" label="正在加载风格"/><text wx:else>暂无可选风格</text></view>
+        </scroll-view>
+        <view class="options-foot"><button class="clear" bindtap="clearStyles">清空</button><button class="done" bindtap="closeFilters">完成</button></view>
+      </view>
+      <view wx:elif="{{typeOpen}}" class="home-options mj-dropdown-panel">
+        <scroll-view scroll-y class="options-scroll">
+          <view class="home-option {{!typeCode?'chosen':''}}" data-code="" bindtap="chooseType"><text>全部类型</text><text wx:if="{{!typeCode}}" class="check">✓</text></view>
+          <view wx:for="{{options.types}}" wx:key="code" class="home-option {{typeCode===item.code?'chosen':''}}" data-code="{{item.code}}" bindtap="chooseType">
+            <text>{{item.label}}</text><text wx:if="{{typeCode===item.code}}" class="check">✓</text>
+          </view>
+        </scroll-view>
+      </view>
+    </view>
+    <view wx:if="{{styleCodes.length}}" class="active-chips">
+      <block wx:for="{{options.styles}}" wx:key="code"><button wx:if="{{item.selected}}" class="style-chip" data-code="{{item.code}}" bindtap="style" aria-label="移除{{item.label}}">{{item.label}} ×</button></block>
+    </view>
+  </view>
 
+  <view wx:if="{{!rental}}" class="rent-card">
+    <view>
+      <text class="rent-eyebrow">按档期查实时可租</text>
+      <view class="rent-title">我要租道具</view>
+      <view class="rent-description">选择取还日期，查看该时段可租库存</view>
+    </view>
+    <button class="rent-btn primary" bindtap="dates" aria-label="选择租期">选择租期 ›</button>
+  </view>
+  <view wx:else class="rental-dock">
+    <view class="rental-dock-row">
+      <view><text class="dock-label">当前租期</text><view class="dock-title">{{startDate}} 至 {{endDate}}</view></view>
+      <button class="dock-action primary" bindtap="dates" aria-label="选择租期">改租期</button>
+    </view>
+    <view class="rental-dock-row current">
+      <view><view class="dock-title">{{currentChecklist ? currentChecklist.name : '当前清单'}}</view><text class="dock-label">{{currentChecklist ? '已加入 '+currentChecklist.quantityTotal+' 件 · 保存清单不锁库存' : planningMessage}}</text></view>
+      <button class="dock-action" bindtap="openChecklist">查看清单 ›</button>
+    </view>
+  </view>
+  <view class="section-head">{{rental ? '可选道具' : '道具浏览'}}</view>
+  <view wx:if="{{message}}" class="feed-state">{{message}}<button bindtap="refresh">重试</button></view>
+  <prop-grid wx:if="{{feedState!=='blocked'}}" items="{{items}}" state="{{feedState}}" bindopen="open" bindjoinscheme="joinScheme" bindinaccessible="inaccessible"/>
+  <view wx:if="{{items.length && feedState!=='blocked'}}" class="{{moreState==='end'?'catalog-list-end':'feed-state'}} mj-list-end">
+    <mj-loading wx:if="{{moreState==='loading'}}" label="正在加载更多道具"/>
+    <button wx:elif="{{moreState==='error'}}" bindtap="retryMore">加载失败，点击重试</button>
+    <text wx:elif="{{moreState==='end'}}">— 没有更多了 —</text>
+  </view>
+</view>
 <scheme-picker wx:if="{{schemeProp}}" prop="{{schemeProp}}" bindclose="closeSchemePicker"/>

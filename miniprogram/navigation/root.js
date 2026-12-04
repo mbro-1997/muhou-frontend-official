@@ -1,9 +1,11 @@
+const colors = require("../styles/native-colors");
 const readOrderWindow = require("../services/read-order-window");
 const account = require("../services/account"),
   session = require("../session/storage"),
   factory = require("../services/factory"),
   routes = require("../constants/routes"),
   warehouse = require("./warehouse");
+const { displayMinute } = require("../services/display-time");
 const menu = require("./factory-menu");
 const menuRoutes = new Map(menu.flatMap(group => group.items.map(item => [item.key, item.url])));
 module.exports = function (index, renter) {
@@ -91,6 +93,7 @@ module.exports = function (index, renter) {
         });
         if (wx.setNavigationBarTitle)
           wx.setNavigationBarTitle({ title: routes.items(c)[index].text });
+        wx.setNavigationBarColor?.({ frontColor: colors.black, backgroundColor: isFactory ? colors.warmHeader : colors.paper });
         this.setData({ factoryRoot: isFactory, factoryContext: c });
         if (isFactory) {
           const profile = await factory.request("factory-profile");
@@ -117,6 +120,7 @@ module.exports = function (index, renter) {
             restricted: !!c && c.accessMode === "restricted",
             message: "",
           });
+          await this.loadOrderCounts(c);
         } else {
           this.setData({ rootReady: true });
           if (index === 0 && c?.roleCode === "demander" && c.userStatus === "active")
@@ -170,7 +174,11 @@ module.exports = function (index, renter) {
         }
         this.tradeDeadline = deadline;
         this.tradeRevision = revision;
-        this.setData({ tradeOverview: overview, tradeOrders: rows, tradePage: loadedPage, tradeTotal: total, tradeExhausted: exhausted });
+        this.setData({ tradeOverview: overview, tradeOrders: rows.map(row => {
+          const accepting = row.displayStatus === "pending_accept";
+          const due = accepting ? row.acceptDeadlineAt : row.nextDeadlineAt;
+          return { ...row, homeDeadline: due ? (accepting ? "接单截止 " : "处理截止 ") + displayMinute(due) : "" };
+        }), tradePage: loadedPage, tradeTotal: total, tradeExhausted: exhausted });
       } catch (error) {
         if (current()) {
           if ([401,403,404].includes(error.status)) this.setData({ tradeOrders: [], tradeOverview: null, tradePage: 0, tradeTotal: "0" });
@@ -183,6 +191,10 @@ module.exports = function (index, renter) {
     factoryOrdersRetry() { return this.factoryOrdersLoad(null, !!this.tradeRetryAppend); },
     factoryOrdersMore() {
       if (!this.data.tradeExhausted && this.data.tradeOrders.length < Number(this.data.tradeTotal)) return this.factoryOrdersLoad(null, true);
+    },
+    factoryScan: warehouse.scan,
+    factoryVerify(e) {
+      wx.navigateTo({ url: "/pages/factory/fulfillment?id=" + e.currentTarget.dataset.id + "&view=returnCheck" });
     },
     factoryOrder(e){wx.navigateTo({url:"/pages/factory/order?id="+e.currentTarget.dataset.id});},
     factoryOrderList(e){wx.navigateTo({url:"/pages/factory/orders?view="+(e.currentTarget.dataset.view||"all")});},

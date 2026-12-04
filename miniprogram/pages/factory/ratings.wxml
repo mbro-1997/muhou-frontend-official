@@ -1,3 +1,16 @@
-<view class="trade"><list-filters resettable="{{direction !== 'received'}}" bindresetfilters="resetFilters" quiet="{{returnRefresh}}" filters="{{filterGroups}}" values="{{ {direction:direction} }}" disabled="{{busy}}" bindselectfilter="filter"/>
-<view wx:if="{{message}}" class="feedback">{{message}}<button bindtap="load">重试</button></view><view class="blank" wx:elif="{{busy && !returnRefresh && !items.length}}"><mj-loading label="正在读取评价"/></view><view class="blank" wx:elif="{{!items.length}}">暂无评价</view>
-<navigator class="section" wx:for="{{items}}" wx:key="id" url="/pages/reviews/detail?id={{item.id}}">{{item.businessType==='custom_order'?'定制':'租赁'}} · {{item.rating}} 星<view wx:if="{{item.content}}">{{item.content}}</view></navigator></view>
+<view class="ratings">
+  <view class="ratings-controls"><view class="ratings-tabs">
+    <button wx:for="{{filterGroups[0].options}}" wx:key="code" class="{{direction===item.code?'selected':''}}" disabled="{{busy}}" data-direction="{{item.code}}" bindtap="filter">{{item.label}}</button>
+  </view></view>
+  <view wx:if="{{message}}" class="feedback">{{message}}<button bindtap="load">重试</button></view>
+  <view wx:elif="{{busy && !returnRefresh && !items.length}}" class="mj-read-state"><mj-loading label="正在读取评价"/></view>
+  <mj-empty wx:elif="{{!items.length}}" title="暂无评价记录" description="租赁或定制订单完成后，双方评价将汇总在此处。"/>
+  <navigator wx:for="{{items}}" wx:key="id" class="review-card" url="/pages/reviews/detail?id={{item.id}}">
+    <view class="review-line"><text>{{item.businessType==='custom_order'?'定制订单':'租赁订单'}} #{{item.orderTail}}</text>
+      <text class="review-stars" aria-label="{{item.rating}}星">{{item.stars}}</text>
+    </view>
+    <view wx:if="{{item.tags.length}}" class="review-tags"><text wx:for="{{item.tags}}" wx:key="*this">{{item}}</text></view>
+    <view wx:if="{{item.content}}" class="review-content">{{item.content}}</view>
+    <view class="review-line review-meta"><text>{{item.createdTime}}</text><text>{{item.reviewerRole==='factory'?'工厂评价':'租赁方评价'}}</text></view>
+  </navigator>
+</view>

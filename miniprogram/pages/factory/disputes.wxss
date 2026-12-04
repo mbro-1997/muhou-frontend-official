@@ -1,2 +1,8 @@
 @import "../../styles/trading.wxss";
 @import "../../styles/surfaces.wxss";
+@import "../../styles/renter-trade.wxss";
+@import "../../styles/disputes.wxss";
+
+.factory-disputes .section button { border-radius: 999px; }
+
+.factory-disputes .dispute-record { display:block; box-sizing:border-box; width:100%; padding:14px; margin:0 0 12px; line-height:1.5; background:var(--mj-paper); border:1px solid var(--mj-line); border-radius:var(--mj-card-radius); }

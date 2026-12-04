@@ -1,5 +1,11 @@
 @import "../../styles/trading.wxss";
-.trade .toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.trade .toolbar button{width:100%;min-height:40px}
-.trade .toolbar button:nth-child(n+3){background:transparent;font-size:12px;color:#6b7280;text-align:right}
 @import "../../styles/surfaces.wxss";
+@import "../../styles/renter-trade.wxss";
+.coupon-tabs { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+.coupon-tabs .segments { flex: 1; }
+.trade .record-link { width: auto; margin: 0; background: transparent; font-size: 13px; }
+.trade .coupon-value { width: 112px; padding: 16px 8px; font-size: 28px; background: var(--mj-ink); color: var(--mj-brand); display: flex; align-items: center; justify-content: center; }
+.trade .coupon.inactive .coupon-value { background: var(--mj-muted); color: var(--mj-canvas); }
+.trade .coupon-info .link { display: inline-block; padding: 4px 8px; background: var(--mj-success-bg); border-radius: 999px; margin-top: 8px; color: var(--mj-success-ink); text-decoration: none; font-weight: 700; }
+.offers-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--mj-muted); font-size:12px; }
+.trade .offers-bar .pill { width:auto; margin:0; padding:0 14px; }

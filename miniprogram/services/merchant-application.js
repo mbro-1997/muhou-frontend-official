@@ -1,3 +1,4 @@
+const { displaySecond } = require('./display-time');
 const api = require('./trading');
 const http = require('./http');
 const { uuid } = require('./planning');
@@ -68,7 +69,7 @@ function summary(account) {
   return {
     ...account,
     label: accountLabels[account.accountStatus],
-    lastSyncedAtText: api.displayTime(account.lastSyncedAt),
+    lastSyncedAtText: displaySecond(account.lastSyncedAt),
     sharingLabel: {
       active: '可用',
       restricted: '受限',

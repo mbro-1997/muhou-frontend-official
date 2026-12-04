@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
+import DeskDialog from "../../components/DeskDialog.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
 import DeskQueueMetrics from "../../components/DeskQueueMetrics.vue";
 import DeskPanel from "../../components/DeskPanel.vue";
-import "../trading/trading.css";
 import { onMounted, ref } from "vue";
 import { api, ApiError } from "../../api/http";
 import { me } from "../../session/state";
@@ -311,7 +313,7 @@ function resetFilters() {
       <DeskQueueMetrics />
       <DeskPanel title="归还核验" :meta="busy || message ? undefined : '共 ' + total + ' 条'">
         <DeskFilters :busy="busy" @search="load(1)" @reset="resetFilters">
-          <el-form-item label="订单号或道具名称">
+          <el-form-item label="订单或道具">
             <el-input v-model="keyword" placeholder="订单号或道具名称" clearable />
           </el-form-item>
           <el-form-item label="工厂 ID">
@@ -328,17 +330,19 @@ function resetFilters() {
               <el-option v-for="(label, key) in names" :value="key" :key="key" :label="label" />
             </el-select>
           </el-form-item>
-          <el-form-item label="自动关闭自">
+          <el-form-item label="自动关闭起">
             <el-date-picker v-model="from" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
           </el-form-item>
           <el-form-item label="至">
             <el-date-picker v-model="to" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" />
           </el-form-item>
         </DeskFilters>
-        <DeskTable
+        <DeskTable :action-width="104"
           :data="rows"
           :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无匹配的核验记录'">
-          <el-table-column label="订单编号" min-width="138" prop="orderNo" />
+          <el-table-column label="订单编号" min-width="138">
+            <template #default="{ row }"><DeskCode :value="row.orderNo" /></template>
+          </el-table-column>
           <el-table-column label="工厂" min-width="94" prop="factoryName" />
           <el-table-column label="核验开始" min-width="94">
             <template #default="{ row: r }">{{ time(r.startAt) }}</template>
@@ -352,24 +356,22 @@ function resetFilters() {
           <el-table-column label="索赔状态" min-width="94">
             <template #default="{ row: r }">{{ r.claimCreated ? "已有索赔" : "未发起" }}</template>
           </el-table-column>
-          <el-table-column label="押金" min-width="94">
+          <el-table-column align="right" label="押金" min-width="94">
             <template #default="{ row: r }">¥{{ money(r.depositFen) }}</template>
           </el-table-column>
           <el-table-column label="核验状态" min-width="94">
-            <template #default="{ row: r }">{{ names[r.status] }}</template>
+            <template #default="{ row: r }"><StatusTag :code="r.status" :label="names[r.status]" /></template>
           </el-table-column>
-          <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-            <template #default="{ row: r }">
-              <el-button
-                :disabled="busy || !me?.permissions.includes('admin:trade:order:read')"
-                @click="open(r)"
-                size="small"
-                link
-                class="desk-row-link">
-                查看详情
-              </el-button>
-            </template>
-          </el-table-column>
+          <template #actions="{ row: r }">
+            <el-button
+              :disabled="busy || !me?.permissions.includes('admin:trade:order:read')"
+              @click="open(r)"
+              size="small"
+              link
+              class="desk-row-link">
+              查看详情
+            </el-button>
+          </template>
         </DeskTable>
 
         <DeskPager :page="page" :total="total" :busy="busy" @turn="load(page + $event)" />
@@ -377,9 +379,9 @@ function resetFilters() {
     </template>
     <section v-else-if="context && selected" class="panel">
       <el-button v-if="!props.order" @click="load(page)" :disabled="busy">返回预警列表</el-button>
-      <h2>{{ selected.orderNo }} · {{ selected.factoryName }}</h2>
+      <h2><DeskCode :value="selected.orderNo" /> · {{ selected.factoryName }}</h2>
       <p>
-        {{ names[context.returnCheck.status] }} ·
+        <StatusTag :code="context.returnCheck.status" :label="names[context.returnCheck.status]" /> ·
         {{ context.returnCheck.claimCreated ? "已发起索赔" : "本核验未登记索赔" }}
         · 库存{{ context.returnCheck.inventoryReleased ? "已释放" : "仍占用" }}
       </p>
@@ -387,7 +389,7 @@ function resetFilters() {
       <p>预计自动关闭 {{ time(context.returnCheck.autoCloseAt) }} · 押金 ¥{{ money(selected.depositFen) }}</p>
       <section v-if="context.disputes.overdueFee" class="panel">
         <template v-for="fee in [context.disputes.overdueFee]" :key="fee.version">
-          <h2>归还费用 · {{ feeStatus[fee.status] }}</h2>
+          <h2>归还费用 · <StatusTag :code="fee.status" :label="feeStatus[fee.status]" /></h2>
           <p>
             有效归还日 {{ fee.dueDate }} · {{ methodLabels[fee.handoverMethod || ""] || "实际交接" }}
             {{ fee.handoverAt ? time(fee.handoverAt) : "待核实" }}
@@ -509,11 +511,11 @@ function resetFilters() {
           提前结束核验
         </el-button>
       </div>
-      <el-dialog v-if="operation" :model-value="true" align-center append-to-body class="desk-dialog"
+      <DeskDialog mode="confirm" v-if="operation" :model-value="true"
         width="min(520px, 92vw)" :title="operation === 'close' ? '确认提前结束核验' : '确认道具实际到厂'"
         :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy"
         @close="cancelOperation">
-        <p>{{ selected.orderNo }} · {{ selected.factoryName }}</p>
+        <p><DeskCode :value="selected.orderNo" /> · {{ selected.factoryName }}</p>
         <p>{{ operation === "close" ? "关闭核验后将处理原路退押并释放本单库存。" : "以本次实际到厂记录启动核验计时。" }}</p>
         <el-form-item label="处理依据" required>
           <el-input v-model="reason" maxlength="500" aria-label="处理依据" placeholder="填写处理依据"
@@ -525,7 +527,7 @@ function resetFilters() {
           <el-button v-if="hasPending(slot())" @click="recoverOriginal" :loading="busy">查询原操作回执</el-button>
           <el-button v-else type="primary" @click="execute" :disabled="busy || !reason.trim()">确认执行</el-button>
         </template>
-      </el-dialog>
+      </DeskDialog>
       <el-button v-if="hasPending(slot())" @click="recoverOriginal" :disabled="busy">
         查询原操作回执
       </el-button>
@@ -538,7 +540,7 @@ function resetFilters() {
             result.eventRecorded ? "已记录" : "待记录"
           }}
         </p>
-        <p v-if="result.actionId">处理记录 {{ result.actionId }}</p>
+        <p v-if="result.actionId">处理记录 <DeskCode :value="result.actionId" /></p>
       </section>
     </section>
   </main>

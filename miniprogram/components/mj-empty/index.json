@@ -1,0 +1,6 @@
+{
+  "component": true,
+  "usingComponents": {
+    "mj-icon": "/components/mj-icon/index"
+  }
+}

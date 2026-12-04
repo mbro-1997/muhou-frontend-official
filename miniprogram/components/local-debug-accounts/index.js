@@ -1,6 +1,7 @@
 const debug = require("../../services/local-debug-accounts");
 Component({
   options: { virtualHost: true },
+  properties: { framed: Boolean },
   data: { visible: false, simulation: false, users: [], busy: false, message: "" },
   lifetimes: { async attached() {
     this.setData({ visible: debug.available() });

@@ -179,6 +179,11 @@ for (const [stage, endpoint] of [['outbound', 'outbound'], ['returnCheck', 'retu
     assert.equal(page.data.quantityDialog, null);
     await scan(id);
     assert.equal(page.data.quantityDialog.value, '1');
+    const step = n => page.stepCheckedQuantity({ currentTarget: { dataset: { step: n } } });
+    step(-1); step(-1);
+    assert.equal(page.data.quantityDialog.value, '0');
+    step(1); step(1); step(1);
+    assert.equal(page.data.quantityDialog.value, '2');
     page.closeQuantity();
     assert.equal(f.pending.length, 2);
     await scan(id);
@@ -263,3 +268,21 @@ for (const leave of ['unload', 'switch account']) {
     assert.equal(f.pending.length, 1);
   });
 }
+
+test('return shipment uses the selected minute and preserves an unchanged historical instant', async () => {
+  const { page } = fixture('orders/fulfillment');
+  page.setData({
+    view: 'shipment', root: { version: 7, sentAt: '2030-03-02T04:05:27.123Z' },
+    actions: { save: true }, form: { date: '2030-03-02', time: '12:05', remark: '交接备注' },
+  });
+  const sent = [];
+  page.write = (path, fields) => sent.push([path, fields.sentAt]);
+  const save = () => page.submit({ currentTarget: { dataset: { action: 'save' } } });
+  await save();
+  page.setData({ form: { ...page.data.form, time: '12:06' } });
+  await save();
+  assert.deepEqual(sent, [
+    ['/return-shipment/save', '2030-03-02T04:05:27.123Z'],
+    ['/return-shipment/save', '2030-03-02T12:06:00.000+08:00'],
+  ]);
+});

@@ -1,0 +1,9 @@
+/* 页面和隔离组件共用原生按钮的内容对齐。 */
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+button[size="mini"] {
+  display: inline-flex;
+}

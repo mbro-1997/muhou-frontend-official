@@ -12,7 +12,7 @@ async function verify({ base, order, buyer, supplier, missing, output }) {
   const root = path.resolve(__dirname, '../miniprogram');
   const compiler = process.env.MJ_WX_COMPILER_DIR || '/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec';
   const paths = ['pages/orders/fulfillment', 'pages/factory/fulfillment','templates/fulfillment'];
-  const compile = (tool,ext) => execFileSync(path.join(compiler,tool),paths.map(p=>p+ext),{cwd:root,encoding:'utf8'});
+  const compile = (tool,ext) => execFileSync(path.join(compiler,tool),paths.map(p=>p+ext).concat(tool==='wcc'?['templates/display.wxs']:[]),{cwd:root,encoding:'utf8'});
   const runtime=vm.createContext({window:{},console});
   vm.runInContext(compile('wcc','.wxml'),runtime);
   const css=compile('wcsc','.wxss').replaceAll('%%HERESUFFIX%%','').replace(/%%\?([\d.-]+)rpx\?%%/g,(_,n)=>Number(n)*390/750+'px');

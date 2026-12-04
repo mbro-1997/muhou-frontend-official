@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { ElMessageBox } from "element-plus";
+import DeskRouteButton from "../../components/DeskRouteButton.vue";
+import DeskValue from "../../components/DeskValue.vue";
+import { useConfirmation } from "../../plugins/modal";
+import DeskConfirmation from "../../components/DeskConfirmation.vue";
+
 import DeskFilters from "../../components/DeskFilters.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import { computed, ref, onMounted } from "vue";
@@ -13,6 +17,14 @@ import { useSessionView } from "../../session/view";
 import { type Row, pages, labels, enums, columns, cell, show } from "./coupon-display";
 const route = useRoute();
 const section = route.path.split("/").pop() as keyof typeof pages;
+const introductions: Record<string, string> = {
+  "templates": "关键规则发布后不可原地修改，如需调整请通过「复制为新版本」创建新草稿。",
+  "activities": "配置按条件领取的优惠券活动。每个用户每个活动仅限领取一次、一张券。",
+  "rewards": "按固定首次事件（首次实名通过、首次租赁付款成单、首次有效评价）绑定券模板。配置并启用后每类事件各发一次一张。",
+  "facts": "按用户与首次事件留痕系统触发与发券结果，未匹配启用规则的记录亦完整保留以供核查。",
+  "batches": "按操作批次查询已成功提交的主动发券记录。失败批次不会保留未完成发放计划。",
+  "coupons": "查询用户持券状态、执行单券作废，以及按使用记录编号核对支付时冻结的优惠分摊快照。",
+};
 const config = pages[section];
 if (!config) throw new Error("未配置优惠券页面 " + route.path);
 const endpoint = "/api/admin/" + config.endpoint;
@@ -244,9 +256,7 @@ async function confirmTransition(action: string) {
   const owner = view.capture();
   const label = actionName[action];
   try {
-    await ElMessageBox.confirm(`确认${label}当前${config.title}？`, `${label}${config.title}`, {
-      confirmButtonText: `确认${label}`, cancelButtonText: "取消", type: "warning",
-    });
+    await confirm(`确认${label}当前${config.title}？`, `${label}${config.title}`, `确认${label}`);
   } catch { return; }
   if (view.current(owner) && selected.value === row && transitions.value.includes(action)) await send(action);
 }
@@ -256,14 +266,15 @@ function resetFilters() {
   page.value = 1;
   return load();
 }
+const { confirm, finish, question } = useConfirmation();
 </script>
 <template>
   <section class="business-view">
     <header class="desk-head">
-      <h1>{{ config.title }}{{ selected && !form ? "详情" : "" }}</h1>
+      <div><h1>{{ config.title }}{{ selected && !form ? "详情" : "" }}</h1><p v-if="!selected && !form">{{ introductions[section] }}</p></div>
       <el-button
         v-if="selected || form"
-        class="desk-btn"
+
         :disabled="busy || !!unresolved"
         @click="
           selected = null;
@@ -271,17 +282,16 @@ function resetFilters() {
         ">
         返回列表
       </el-button>
-      <div v-else>
+      <div v-else class="coupon-header-actions">
         <template v-if="section === 'templates'">
-          <router-link
+          <DeskRouteButton
             v-for="item in relatedPages"
-            class="desk-btn route-button"
             :to="item.routePath!"
             :key="item.id">
             {{ item.menuName }}
-          </router-link>
+          </DeskRouteButton>
         </template>
-        <el-button v-if="writable" class="desk-btn primary" @click="edit()" type="primary">
+        <el-button v-if="writable" class="desk-primary" @click="edit()">
           新建草稿
         </el-button>
       </div>
@@ -324,7 +334,7 @@ function resetFilters() {
               <el-option value="" label="全部" />
               <el-option v-for="(s, k) in filterOptions" :value="k" :label="s" />
             </el-select>
-            <el-input v-else v-model.trim="query" clearable />
+            <el-input v-else v-model.trim="query" clearable :placeholder="section === 'templates' ? '请输入优惠券模板名称' : '请输入' + (labels[filterKey] || '关键词')" />
           </el-form-item>
         </DeskFilters>
       </template>
@@ -354,7 +364,7 @@ function resetFilters() {
         <template v-for="(v, k) in selected" :key="k">
           <template v-if="labels[k]">
             <dt>{{ labels[k] }}</dt>
-            <dd>{{ show(k, v) }}</dd>
+            <dd><DeskValue :field="String(k)" :value="v" :text="show(k, v)" /></dd>
           </template>
         </template>
       </dl>
@@ -431,4 +441,5 @@ function resetFilters() {
     </form>
     <el-button v-if="unresolved" :disabled="busy" @click="send()">按原请求核对结果</el-button>
   </section>
+  <DeskConfirmation :question="question" @finish="finish" />
 </template>

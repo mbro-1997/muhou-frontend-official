@@ -141,7 +141,7 @@ module.exports = {
       !fresh && (this.needsRefresh || !!existing?.dirty),
     );
   },
-  async load(force = false) {
+  async load(force = false, { fromTop = false } = {}) {
     if (this.data.factoryRoot) return;
     const sequence = (this.sequence = (this.sequence || 0) + 1),
       owner = session.capture();
@@ -171,9 +171,9 @@ module.exports = {
         message: "",
         moreState: this.exhausted ? "end" : "idle",
       });
-      if (!mounted) {
-        this.renderItems(0, true);
-        this.scrollTop = snapshot.value.top;
+      if (!mounted) this.renderItems(0, true);
+      if (fromTop || !mounted) {
+        this.scrollTop = fromTop ? 0 : snapshot.value.top;
         if (wx.pageScrollTo)
           wx.pageScrollTo({ scrollTop: this.scrollTop, duration: 0 });
       }
@@ -383,26 +383,27 @@ module.exports = {
   toggleTypes() {
     this.setData({ typeOpen: !this.data.typeOpen, styleOpen: false });
   },
+  applyFilters(changes) {
+    this.setData({ ...changes, page: 1 });
+    return this.load(false, { fromTop: true });
+  },
   chooseType(e) {
     const code = e.currentTarget.dataset.code;
     if (code !== "" && !this.data.options.types.some((x) => x.code === code))
       return;
-    this.setData({
+    return this.applyFilters({
       typeCode: code,
       typeLabel:
         (this.data.options.types.find((x) => x.code === code) || {}).label ||
         "全部类型",
       typeOpen: false,
-      page: 1,
     });
-    this.load();
   },
   input(e) {
     this.setData({ keyword: e.detail.value });
   },
   search() {
-    this.setData({ page: 1 });
-    this.load();
+    return this.applyFilters({});
   },
   style(e) {
     const code = e.currentTarget.dataset.code,
@@ -414,8 +415,15 @@ module.exports = {
     const styleCodes = old.includes(code)
       ? old.filter((x) => x !== code)
       : old.concat(code);
+    this.applyStyles(styleCodes);
+  },
+  clearStyles() {
+    if (this.data.styleCodes.length) this.applyStyles([]);
+  },
+  applyStyles(styleCodes, otherFilters = {}) {
     const selected = new Set(styleCodes);
-    this.setData({
+    return this.applyFilters({
+      ...otherFilters,
       styleCodes,
       options: {
         ...this.data.options,
@@ -424,45 +432,31 @@ module.exports = {
           selected: selected.has(x.code),
         })),
       },
-      page: 1,
     });
-    this.load();
   },
   type(e) {
-    this.setData({
+    return this.applyFilters({
       typeCode: this.data.options.types[Number(e.detail.value)].code,
-      page: 1,
     });
-    this.load();
   },
   filter(e) {
-    this.setData({
+    return this.applyFilters({
       [e.currentTarget.dataset.key]:
         e.detail.value === "0"
           ? ""
           : this.data.options[e.currentTarget.dataset.group][
               Number(e.detail.value) - 1
             ].code,
-      page: 1,
     });
-    this.load();
   },
   reset() {
-    this.setData({
+    this.applyStyles([], {
       keyword: "",
       typeCode: "",
       typeLabel: "全部类型",
-      styleCodes: [],
-      options: {
-        ...this.data.options,
-        styles: this.data.options.styles.map((x) => ({
-          ...x,
-          selected: false,
-        })),
-      },
-      page: 1,
+      styleOpen: false,
+      typeOpen: false,
     });
-    this.load();
   },
   dates() {
     const target = require("../constants/routes").safeReturn(

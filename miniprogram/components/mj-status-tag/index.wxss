@@ -1,0 +1,7 @@
+:host { flex:none; }
+.tag { display:inline-block; padding:3px 9px; border-radius:var(--mj-pill-radius); line-height:1.4; font-size:var(--mj-caption-size); font-weight:650; background:var(--mj-neutral-bg); color:var(--mj-neutral-ink); }
+.brand { background:var(--mj-brand); color:var(--mj-ink); }
+.success { background:var(--mj-success-bg); color:var(--mj-success-ink); }
+.warning { background:var(--mj-brand-soft); color:var(--mj-brand-ink); }
+.danger { background:var(--mj-danger-bg); color:var(--mj-danger-ink); }
+.dark { background:var(--mj-ink); color:var(--mj-brand); }

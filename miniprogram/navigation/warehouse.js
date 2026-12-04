@@ -50,7 +50,8 @@ module.exports = {
       const r = await api.request("me/factory-props?" + query);
       if (round !== this.warehouseRound) return;
       this.setData({
-        items: r.items.map((x) => ({ ...x, state: api.names[x.skuStatus] })),
+        items: r.items.map((x) => ({ ...x, state: api.names[x.skuStatus],
+          shortSku: x.skuCode?.length > 12 ? "SKU …" + x.skuCode.slice(-4) : x.skuCode })),
         total: r.total, warehouseLoaded: true,
       });
     } catch (e) {

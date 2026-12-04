@@ -1,2 +1,7 @@
 @import "../../styles/trading.wxss";
 @import "../../styles/surfaces.wxss";
+
+@import "../../styles/renter-trade.wxss";
+
+.trade .result-banner.pending { background:linear-gradient(180deg,var(--mj-hero-end),var(--mj-ink-sub)); }
+.trade .result-banner.failed { background:linear-gradient(180deg,var(--mj-danger-dark),var(--mj-danger-ink)); }

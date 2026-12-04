@@ -1,13 +1,7 @@
 const account = require("../../services/account"),
   session = require("../../session/storage");
-const stages = {
-  new: "尚未选择身份",
-  demander_bound: "租赁方",
-  factory_invite_locked: "工厂资料待完善",
-  factory_pending: "工厂审核中",
-  factory_rejected: "工厂申请未通过",
-  factory_bound: "工厂方",
-};
+const feed = require("../../services/rental-order-feed");
+const trading = require("../../services/trading");
 require("../../navigation/root")(3, {
   data: {
     loginVisible: false,
@@ -15,48 +9,39 @@ require("../../navigation/root")(3, {
     message: "",
     busy: false,
     ready: false,
-    orders: [
-      { label: "待确认", icon: "clock", view: "pending_accept" },
-      { label: "待收货", icon: "box", view: "pending_receipt" },
-      { label: "待归还", icon: "return", view: "renting" },
-      { label: "待评价", icon: "review" },
+    orders: feed.shortcuts,
+    orderCounts: {},
+    quickTools: [
+      { label: "优惠权益", hint: "查看可用券" },
+      { label: "信用中心", hint: "查看信用分" },
+      { label: "我要定制", hint: "按需打样" },
     ],
     tools: [
       { label: "我的方案", icon: "folder" },
       { label: "租赁清单", icon: "list" },
-      { label: "我要定制", icon: "ruler" },
-      { label: "实名认证", icon: "id" },
-      { label: "学生认证", icon: "cap" },
-      { label: "收货地址", icon: "pin" },
       { label: "我的仲裁", icon: "scale" },
-      { label: "优惠权益", icon: "ticket" },
       { label: "平台客服", icon: "chat" },
-      { label: "信用中心", icon: "shield" },
+    ],
+    accountTools: [
+      { label: "实名认证", hint: "前往认证" },
+      { label: "学生认证", hint: "前往认证" },
+      { label: "收货地址", hint: "管理地址" },
     ],
   },
-  onShow() {
-    this.getTabBar().setData({ selected: 3 });
-    this.load();
+  load() {
+    return this.resolveRoot();
   },
-  async load() {
-    if (!session.token()) {
-      this.setData({ context: null, ready: false, message: "" });
+  async loadOrderCounts(context) {
+    if (context?.roleCode !== "demander") {
+      this.setData({ orderCounts: {} });
       return;
     }
-    this.setData({ busy: true });
+    const round = this.rootRound;
     try {
-      const context = await account.context();
-      this.setData({
-        context,
-        ready: context.nextAction === "ENTER_FACTORY_HOME",
-        identity: stages[context.registrationStage],
-        restricted: context.accessMode === "restricted",
-        message: "",
-      });
-    } catch (e) {
-      this.setData({ message: e.message, context: null, ready: false });
-    } finally {
-      this.setData({ busy: false });
+      const orderCounts = await trading.get(feed.endpoint + "/counts");
+      if (round === this.rootRound) this.setData({ orderCounts });
+    } catch (error) {
+      if (round === this.rootRound) this.setData({ orderCounts: {}, message: trading.message(error) });
     }
   },
   tool(e) {
@@ -86,15 +71,6 @@ require("../../navigation/root")(3, {
   },
   openOrders(e) {
     const view = e.currentTarget.dataset.view;
-    if (!view) {
-      wx.showModal({
-        title: "待评价列表暂未开放",
-        content: "你可以在订单详情的「订单评价」中查看该订单能否评价。",
-        showCancel: false,
-        confirmText: "知道了",
-      });
-      return;
-    }
     wx.navigateTo({ url: "/pages/orders/index?view=" + view });
   },
   unavailable() {

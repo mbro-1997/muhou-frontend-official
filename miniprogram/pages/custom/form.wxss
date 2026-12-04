@@ -1,8 +1,15 @@
 @import "../../styles/custom.wxss";
 
 .template-page{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
-.template-footer{position:fixed;bottom:0;left:0;right:0;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:white;border-top:1px solid #eee}
-.template-footer button{flex:1;margin:0;text-align:center}.template-footer .primary{background:#111827;color:#ffe100}
+.template-footer { display:flex; gap:10px; }
+.template-footer button{flex:1;margin:0;text-align:center}.template-footer .primary{background:var(--mj-ink);color:var(--mj-brand)}
 @import "../../styles/surfaces.wxss";
 
 .mj-photo-frame > text { display:block; padding:12px 12px 12px 44px; overflow-wrap:anywhere; }
+
+.template-banner { margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid var(--mj-line); border-radius:14px; padding:11px 13px; background:var(--mj-success-bg); color:var(--mj-success-ink); font-size:13px; font-weight:700; }
+.template-banner text { font-size:12px; font-weight:400; }
+.custom .template-banner button { width:auto; padding:0 12px; flex:none; margin:0; color:var(--mj-success-ink); background:var(--mj-paper); border-radius:999px; font-size:12px; }
+.field-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.field-pair .field { min-width:0; }.custom .required { color:var(--mj-price); }
+.custom .form-actions button,.custom .template-footer button { border-radius:999px; }

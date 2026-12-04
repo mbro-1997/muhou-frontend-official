@@ -3,5 +3,7 @@
   "usingComponents": {
     "private-material": "/components/private-material/index",
     "mj-action-sheet": "/components/action-sheet/index"
-  }
+  },
+  "navigationBarBackgroundColor": "#111827",
+  "navigationBarTextStyle": "white"
 }

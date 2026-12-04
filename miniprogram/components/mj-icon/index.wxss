@@ -1,0 +1,11 @@
+:host { display:inline-flex; }
+.icon { overflow:hidden; display:flex; align-items:center; justify-content:center; }
+.shape { box-sizing:border-box; position:relative; }
+.card .shape { width:85%; height:65%; border:1.5px solid currentColor; border-radius:3px; }
+.card .shape::after { content:""; position:absolute; left:18%; top:55%; width:42%; border-top:1.5px solid currentColor; }
+.plus .shape { width:80%; height:2px; background:currentColor; }
+.plus .shape::after { content:""; position:absolute; inset:0; transform:rotate(90deg); background:currentColor; }
+.chevron .shape { width:44%; height:44%; border:solid currentColor; border-width:1.5px 1.5px 0 0; transform:rotate(45deg); }
+.glyph { display:block; width:100%; height:100%; }
+/* 用本地单色资源的轮廓着色，裁掉原图，只显示指定颜色的投影。 */
+.glyph.tinted { transform:translateX(-100%); filter:drop-shadow(var(--mj-icon-size) 0 0 currentColor); }

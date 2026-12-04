@@ -1,12 +1,11 @@
 <view class="public-factory">
   <block wx:if="{{factory}}">
     <view class="pf-hero">
-      <view class="pf-identity"><view class="pf-monogram" aria-hidden="true">{{monogram}}</view><view class="pf-name">{{factory.name}}</view></view>
+      <view class="pf-identity"><view class="pf-monogram" aria-hidden="true">{{monogram}}</view><view class="pf-heading"><view class="pf-name">{{factory.name}}</view><mj-status-tag tone="success" label="已入驻工厂"/></view><button class="pf-share" open-type="share" aria-label="分享工厂主页">↗ 分享</button></view>
       <view class="pf-business" wx:if="{{factory.mainBusiness}}"><view class="pf-caption">主营业务</view>{{factory.mainBusiness}}</view>
     </view>
-    <button class="pf-link" open-type="share">分享工厂主页</button>
     <view class="pf-section"><view class="pf-title">定制服务</view><view class="pf-copy">提交规格与数量，由工厂报价。定制为购买，成品归你所有。</view>
-      <button class="pf-action" disabled="{{busy}}" bindtap="create">填写定制需求</button>
+      <button class="pf-action" disabled="{{busy}}" bindtap="create">填写定制需求 ›</button>
     </view>
     <view class="pf-section"><view class="pf-title">定制参考</view>
       <button class="pf-link" wx:if="{{reference}}" disabled="{{busy}}" data-mode="reference" bindtap="create"><text class="pf-link-word">参考「{{reference.name}}」发起需求</text><text class="pf-arrow">›</text></button>

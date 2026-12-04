@@ -1,68 +1,94 @@
-<import src="../../navigation/factory-root.wxml"/><view class="mine-page"><view wx:if="{{rootMessage}}" class="feedback error">{{rootMessage}}<button bindtap="resolveRoot">重试</button></view><view wx:elif="{{!rootReady}}" class="empty"><mj-loading label="正在恢复身份"/></view><template wx:elif="{{factoryRoot}}" is="factory-root" data="{{rootLoading,rootIndex,factoryProfile,factoryContext,factoryMenus,tradeOverview,tradeOrders,tradePage,tradeTotal,tradeExhausted,tradeMessage,tradeBusy,items,message,busy,tab,keyword,submittedKeyword,page,total,assetType,selection,warehouseFilters,warehouseLoaded}}"/><block wx:else><view class="with-tabs" bindtouchstart="activity"
-  ><view class="mine-hero"
-    ><view class="mine-avatar"
-      >{{context ? (context.roleCode === 'supplier' ? '厂' : '租') :
-      '幕'}}</view
-    ><view
-      ><view class="mine-name"
-        >{{context ? context.nickname : '欢迎来到幕间'}}</view
-      ><view class="mine-description"
-        >{{context ? identity : '登录后管理你的账号'}}<text
-          wx:if="{{restricted}}"
-        >
-          · 账号受限</text
-        ></view
-      ></view
-    ></view
-  ><view wx:if="{{message}}" class="feedback">{{message}}</view
-  ><view class="mine-section"
-    ><view class="section-title"
-      ><text>我的租赁</text
-      ><text class="muted" data-view="all" bindtap="openOrders">全部订单 ›</text></view
-    ><view class="mine-grid"
-      ><view
-        class="mine-tool"
-        wx:for="{{orders}}"
-        wx:key="label" data-view="{{item.view}}"
-        bindtap="openOrders"
-        ><view class="tool-icon tool-{{item.icon}}" aria-hidden="true"></view><text>{{item.label}}</text></view
-      ></view
-    ></view
-  ><view class="mine-section"
-    ><view class="section-title"
-      ><text>常用功能</text></view
-    ><view class="mine-grid"
-      ><view
-        class="mine-tool"
-        wx:for="{{tools}}"
-        wx:key="label" data-label="{{item.label}}"
-        bindtap="tool"
-        ><view class="tool-icon tool-{{item.icon}}" aria-hidden="true"></view><text>{{item.label}}</text></view
-      ></view
-    ></view
-  ><view class="mine-section"
-    ><view class="mine-row" bindtap="unavailable"
-      ><text>个人资料</text><text class="muted">暂未开放</text></view
-    ><view class="mine-row" bindtap="goAccount"
-      ><text>账号管理</text><text class="chevron">›</text></view
-    ></view
-  ><view class="action-row"
-    ><button class="secondary" bindtap="load" loading="{{busy && !returnRefresh}}">
-      刷新状态</button
-    ><button
-      wx:if="{{context}}"
-      class="secondary"
-      bindtap="logout"
-      disabled="{{busy}}"
-    >
-      退出登录</button
-    ><button wx:else class="primary" bindtap="goAccount">
-      登录 / 选择身份
-    </button></view
-  ></view
->
-
-<login-sheet visible="{{loginVisible}}" return-path="/pages/mine/index" bindclose="closeLogin" bindauthenticated="loginSucceeded"/>
-</block>
-<local-debug-accounts bindswitchfailed="resolveRoot"/>
+<import src="../../navigation/factory-root.wxml"/>
+<view class="mine-page">
+  <view wx:if="{{rootMessage}}" class="feedback error">{{rootMessage}}
+    <button bindtap="resolveRoot">重试</button>
+  </view>
+  <view wx:elif="{{!rootReady}}" class="empty">
+    <mj-loading label="正在恢复身份"/>
+  </view>
+  <template wx:elif="{{factoryRoot}}" is="factory-root" data="{{rootLoading,rootIndex,factoryProfile,factoryContext,factoryMenus,tradeOverview,tradeOrders,tradePage,tradeTotal,tradeExhausted,tradeMessage,tradeBusy,items,message,busy,tab,keyword,submittedKeyword,page,total,assetType,selection,warehouseFilters,warehouseLoaded}}"/>
+  <block wx:else>
+    <view class="with-tabs" bindtouchstart="activity">
+      <view class="top-warm">
+        <view class="profile-row">
+          <view class="user-left">
+            <view class="avatar {{context ? '' : 'guest'}}">{{context ? '租' : '幕'}}</view>
+            <view class="profile-info">
+              <view class="u-name">{{context ? context.nickname : '欢迎来到幕间'}}</view>
+              <mj-status-tag tone="neutral" label="{{context ? identity : '登录后管理你的账号'}}"/>
+              <mj-status-tag wx:if="{{restricted}}" tone="danger" label="账号受限"/>
+            </view>
+          </view>
+          <view wx:if="{{context}}" class="quick-right">
+            <button class="qa-btn" bindtap="tool" data-label="收货地址">
+              <view class="tool-icon"><mj-icon name="pin" size="{{22}}"/></view>
+地址</button>
+            <button class="qa-btn" open-type="contact">
+              <view class="tool-icon"><mj-icon name="chat" size="{{22}}"/></view>
+客服</button>
+            <button class="qa-btn" bindtap="goAccount">
+              <view class="tool-icon"><mj-icon name="id" size="{{22}}"/></view>
+账号</button>
+          </view>
+          <button wx:else class="guest-cta" bindtap="goAccount">登录 / 选择身份 ›</button>
+        </view>
+        <view wx:if="{{message}}" class="feedback">{{message}}</view>
+        <view class="equity-card">
+          <view class="equity-cols">
+            <view wx:for="{{quickTools}}" wx:key="label" class="eq-col" data-label="{{item.label}}" bindtap="tool">
+              <view>{{item.label}}</view>
+              <text>{{item.hint}} ›</text>
+            </view>
+          </view>
+          <view class="equity-tip" data-label="学生认证" bindtap="tool">完成学生认证，享专属租期权益
+            <text class="equity-tip-btn">去认证 ›</text>
+          </view>
+        </view>
+      </view>
+      <view class="mine-section">
+        <view class="section-title">
+          <text>我的租赁</text>
+          <text class="muted" data-view="all" bindtap="openOrders">全部订单 ›</text>
+        </view>
+        <view class="mine-grid rental-shortcuts">
+          <view class="mine-tool" wx:for="{{orders}}" wx:key="code" data-view="{{item.code}}" aria-role="button" bindtap="openOrders">
+            <view class="tool-icon"><mj-icon name="{{item.icon}}" size="{{22}}"/><text wx:if="{{orderCounts[item.code] > 0}}" class="rental-count">{{orderCounts[item.code]}}</text></view>
+            <text>{{item.label}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="mine-section">
+        <view class="section-title">业务与服务</view>
+        <view class="mine-grid">
+          <view class="mine-tool" wx:for="{{tools}}" wx:key="label" data-label="{{item.label}}" bindtap="tool">
+            <view class="tool-icon"><mj-icon name="{{item.icon}}" size="{{22}}"/></view>
+            <text>{{item.label}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="mine-section">
+        <view class="mine-row" wx:for="{{accountTools}}" wx:key="label" data-label="{{item.label}}" bindtap="tool">
+          <text>{{item.label}}</text>
+          <text class="muted">{{item.hint}} ›</text>
+        </view>
+        <view class="mine-row" bindtap="goAccount">
+          <text>账号管理</text>
+          <text class="chevron">›</text>
+        </view>
+        <view class="mine-row" bindtap="unavailable">
+          <text>个人资料</text>
+          <text class="muted">暂未开放</text>
+        </view>
+      </view>
+      <view class="footer-ops">
+        <button bindtap="load" loading="{{busy && !returnRefresh}}">刷新状态</button>
+        <block wx:if="{{context}}">
+          <text class="sep"/>
+          <button bindtap="logout" disabled="{{busy}}">退出登录</button>
+        </block>
+      </view>
+    </view>
+    <login-sheet visible="{{loginVisible}}" return-path="/pages/mine/index" bindclose="closeLogin" bindauthenticated="loginSucceeded"/>
+  </block>
+  <local-debug-accounts framed="{{factoryRoot}}" bindswitchfailed="resolveRoot"/>
 </view>

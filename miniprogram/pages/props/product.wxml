@@ -1,7 +1,51 @@
-<view class="prop-page product-page"><view wx:if="{{message}}" class="feedback error">{{message}}<button bindtap="load">刷新</button><button wx:if="{{loginRequired}}" bindtap="login">登录后继续</button></view><view wx:if="{{busy && !item}}" class="loading"><mj-loading label="正在加载道具资料"/></view><block wx:if="{{item}}"><swiper class="cover" indicator-dots current="{{currentImage}}" bindchange="imageChanged"><swiper-item wx:for="{{details.images}}" wx:key="cacheKey"><view wx:if="{{item}}" class="cover"><public-prop-image full-size="{{true}}" image="{{item}}" sku-id="{{id}}" start-date="{{startDate}}" end-date="{{endDate}}" lazy="{{false}}" active="{{loadedImages[index] === true}}" mode="aspectFill" data-index="{{index}}" bindpreview="preview" bindinaccessible="inaccessible"/></view><view wx:else class="cover picture-fallback">图片暂不可预览 · 刷新重试</view></swiper-item></swiper><view class="panel"><view class="product-title-row"><view class="product-title">{{item.propName}}</view><text class="product-state {{availability.rentableStatus==='unavailable'?'warn':''}}">{{availability ? (availability.rentableStatus==='rentable'?'该租期可租':'该租期不可租') : '方案'}}</text></view><view class="product-tags"><text wx:for="{{item.styles}}" wx:key="code" class="pill">{{item.label}}</text></view><view class="product-prices"><view><text>租金</text><view>¥{{rent}}/天</view></view><view><text>押金</text><view>¥{{deposit}}</view></view></view></view><view class="panel" wx:if="{{availability}}"><view class="heading">{{availability.rentableStatus==='rentable'?'该租期可租':'该租期不可租'}}</view><view>{{availability.startDate}} — {{availability.endDate}}</view><view>最多可租 {{availability.maxRentableQuantity}} 件 · {{joinedQuantity===null?selectionMessage:'当前清单已加入 '+joinedQuantity+' 件'}}</view></view><view class="panel"><view class="detail-field"><text>类别</text><text>{{item.type.label}}</text></view><view class="detail-field" wx:for="{{rows}}" wx:key="label"><text>{{item.label}}</text><text>{{item.value}}</text></view></view><view class="panel"><view class="detail-field" bindtap="customFactory" aria-role="button" aria-label="查看{{item.factory.name}}的工厂主页"><text>工厂主页</text><text>{{item.factory.name}} ›</text></view></view><view class="footer-actions {{availability?'':'single'}}"><view wx:if="{{availability}}" class="current-rental-period"><text>当前清单租期</text><view>{{availability.startDate}} 至 {{availability.endDate}}</view></view><button class="primary-btn" bindtap="unavailable" disabled="{{busy || !verified || availability.rentableStatus==='unavailable'}}">{{availability?'加入清单':'加入方案'}}</button></view></block></view>
-
+<wxs src="../../templates/display.wxs" module="fmt"/>
+<view class="prop-page product-page">
+  <view wx:if="{{message}}" class="feedback error">
+    {{message}}<button bindtap="load">刷新</button><button wx:if="{{loginRequired}}" bindtap="login">登录后继续</button>
+  </view>
+  <view wx:if="{{busy && !item}}" class="loading"><mj-loading label="正在加载道具资料"/></view>
+  <block wx:if="{{item}}">
+    <view class="gallery">
+      <swiper class="cover" current="{{currentImage}}" bindchange="imageChanged">
+        <swiper-item wx:for="{{details.images}}" wx:key="cacheKey">
+          <public-prop-image wx:if="{{item}}" full-size="{{true}}" image="{{item}}" sku-id="{{id}}" start-date="{{startDate}}" end-date="{{endDate}}" lazy="{{false}}" active="{{loadedImages[index] === true}}" mode="aspectFill" data-index="{{index}}" bindpreview="preview" bindinaccessible="inaccessible"/>
+          <view wx:else class="picture-fallback">图片暂不可预览 · 刷新重试</view>
+        </swiper-item>
+      </swiper>
+      <text wx:if="{{details.images.length>1}}" class="img-pager">{{currentImage+1}} / {{details.images.length}}</text>
+    </view>
+    <view class="panel">
+      <view class="product-title-row">
+        <view class="product-title">{{item.propName}}</view>
+        <text class="product-state {{availability.rentableStatus==='unavailable'?'warn':''}}">{{availability ? (availability.rentableStatus==='rentable'?'该租期可租':'该租期不可租') : '方案'}}</text>
+      </view>
+      <view class="product-tags"><text wx:for="{{item.styles}}" wx:key="code" class="style-tag">{{item.label}}</text></view>
+      <view class="product-prices">
+        <view><text>日租金</text><view>¥{{fmt.amount(rent)}}<text>/天</text></view></view>
+        <view><text>单件押金</text><view>¥{{fmt.amount(deposit)}}</view></view>
+      </view>
+      <view wx:if="{{availability}}" class="avail-strip">
+        <view>当前租期　{{availability.startDate}} 至 {{availability.endDate}}</view>
+        <view>最多可租 {{availability.maxRentableQuantity}} 件 · {{joinedQuantity===null?selectionMessage:'当前清单已加入 '+joinedQuantity+' 件'}}</view>
+      </view>
+    </view>
+    <view class="panel">
+      <view class="spec-row"><text>类别</text><text>{{item.type.label}}</text></view>
+      <view class="spec-row" wx:for="{{rows}}" wx:key="label"><text>{{item.label}}</text><text>{{item.value}}</text></view>
+    </view>
+    <view class="panel factory-bar" bindtap="customFactory" aria-role="button" aria-label="查看{{item.factory.name}}的工厂主页">
+      <text class="factory-icon">厂</text>
+      <view><view class="factory-name">{{item.factory.name}}</view><text>查看该工厂更多道具与定制服务</text></view>
+      <text class="factory-go">进店 ›</text>
+    </view>
+    <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions footer-actions {{availability?'':'single'}}">
+      <view wx:if="{{availability}}" class="current-rental-period">
+        <text>当前清单租期</text><view>{{fmt.shortDate(availability.startDate)}} 至 {{fmt.shortDate(availability.endDate)}}</view>
+      </view>
+      <button class="primary-btn" bindtap="unavailable" disabled="{{busy || !verified || availability.rentableStatus==='unavailable'}}">{{availability?'加入清单':'加入方案'}}</button>
+    </view></mj-bottom-bar>
+  </block>
+</view>
 <login-sheet visible="{{loginVisible}}" return-path="{{loginReturnPath}}" bindclose="closeLogin" bindauthenticated="loginSucceeded"/>
-
 <scheme-picker wx:if="{{schemeProp}}" prop="{{schemeProp}}" bindclose="closeSchemePicker"/>
-
 <checklist-picker wx:if="{{checklistProp}}" prop="{{checklistProp}}" bindclose="closeChecklistPicker" bindadded="checklistAdded"/>

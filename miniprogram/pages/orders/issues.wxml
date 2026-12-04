@@ -1,47 +1,49 @@
+<import src="../../templates/renter-trade.wxml"/>
+<wxs module="show" src="../../templates/display.wxs"/>
 <view class="trade">
   <view wx:if="{{message}}" class="feedback">{{message}}<button bindtap="load">刷新</button></view>
-  <view wx:if="{{!issueId && !items.length && !message}}" class="section"><mj-loading wx:if="{{busy && !returnRefresh}}" label="正在读取问题"/><text wx:else>这笔订单尚无问题记录</text></view>
-  <view wx:for="{{items}}" wx:key="id" class="section">
+  <view wx:if="{{!issueId && !items.length && !message}}" class="issue-empty"><mj-loading wx:if="{{busy && !returnRefresh}}" label="正在读取问题"/><block wx:else><template is="trade-empty" data="{{title:'这笔订单暂无问题记录',note:'如需上报，可在对应履约阶段提交说明与照片。',mark:'✓'}}"/></block></view>
+  <view wx:for="{{items}}" wx:key="id" class="mj-card section">
     <view class="heading">{{item.scene==='receipt'?'收货问题':'使用中异常'}} · {{item.statusText}}</view>
     <view>{{item.summary}}</view><view class="muted">{{item.createdText}}</view>
     <button data-id="{{item.id}}" bindtap="open" disabled="{{busy || pending}}">查看进度</button>
   </view>
-  <view wx:if="{{total>15}}" class="section">
+  <view wx:if="{{total>15}}" class="mj-card section">
     <button data-step="-1" bindtap="changePage" disabled="{{busy || pending || page===1}}">上一页</button>
     <button data-step="1" bindtap="changePage" disabled="{{busy || pending || page*15>=total}}">下一页</button>
   </view>
   <view wx:if="{{issueId && busy && !detail}}" class="blank"><mj-loading label="正在读取处理进度"/></view>
   <block wx:if="{{detail}}">
-    <view class="section issue-head">
+    <view class="mj-card section issue-head">
       <view class="heading">{{detail.status==='waiting_evidence'?'客服需要补充材料':detail.plan?'问题处理结果':detail.status==='submitted'?'等待客服介入':'问题处理进度'}}</view>
-      <text class="badge">{{detail.statusText}}</text>
-      <view class="muted">订单 {{detail.orderNo}} · {{detail.factoryName}}</view>
+      <mj-status-tag tone="warning" label="{{detail.statusText}}"/>
+      <view class="muted">{{detail.factoryName}} · #{{show.tail(detail.orderNo)}}</view>
     </view>
-    <view class="section">
+    <view class="mj-card section">
       <view class="heading">问题摘要</view><view>{{detail.summary}}</view>
       <view class="row"><text>处理诉求</text><text>{{detail.effect==='paused'?'暂停履约，申请客服介入':'继续履约，请客服跟进'}}</text></view>
       <view class="row"><text>上报时间</text><text>{{detail.createdText}}</text></view>
       <view class="row"><text>随单证据</text><text>{{detail.evidenceIds.length}} 张</text></view>
     </view>
-    <view wx:if="{{detail.supplementRequest}}" class="section"><view class="heading">客服说明</view>{{detail.supplementRequest}}</view>
-    <view wx:if="{{detail.plan}}" class="section">
+    <view wx:if="{{detail.supplementRequest}}" class="mj-card section"><view class="heading">客服说明</view>{{detail.supplementRequest}}</view>
+    <view wx:if="{{detail.plan}}" class="mj-card section">
       <view class="heading">{{detail.plan.direction==='terminate'?'终止履约方案':'继续履约方案'}}</view>
       <view>{{detail.plan.solutionSummary}}</view>
       <view wx:if="{{detail.plan.recovery}}" class="row"><text>回收安排</text><text>{{detail.plan.recovery}}</text></view>
       <view wx:if="{{detail.plan.freightResponsibility}}" class="row"><text>运费责任</text><text>{{detail.plan.freightResponsibility}}</text></view>
-      <view wx:for="{{detail.refunds}}" wx:key="refundId" class="row"><text>{{item.label}}</text><text>¥{{item.amount}}</text></view>
+      <view wx:for="{{detail.refunds}}" wx:key="refundId" class="row"><text>{{item.label}}</text><text>¥{{show.money(item.amount)}}</text></view>
     </view>
-    <view wx:if="{{detail.canSupplement || pending}}" class="section">
+    <view wx:if="{{detail.canSupplement || pending}}" class="mj-card section">
       <view class="heading">补充说明与照片</view>
       <textarea id="field-summary" adjust-position="{{false}}" value="{{summary}}" bindinput="edit" maxlength="1000" placeholder="填写补充说明" disabled="{{busy || pending}}"/>
       <view class="mj-photo-drafts" wx:if="{{photos.length}}"><view wx:for="{{photos}}" wx:key="id" class="mj-photo-frame"><image src="{{item.src}}" mode="aspectFill"/><photo-remove disabled="{{busy || pending}}" identity="{{item.id}}" data-id="{{item.id}}" bindremove="removeDraftPhoto"/></view></view>
       <button bindtap="attach" disabled="{{busy || pending}}">添加照片{{photos.length?'（已选 '+photos.length+' 张）':''}}</button>
     </view>
-    <view class="footer">
-      <navigator class="issue-service" url="/pages/service/index?type=order_issue&id={{detail.id}}">联系客服</navigator>
+    <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions footer">
+      <button open-type="contact">联系客服</button><navigator class="issue-service" url="/pages/service/index?type=order_issue&id={{detail.id}}">关联咨询</navigator>
       <button wx:if="{{detail.canSupplement || pending}}" class="primary" bindtap="submit" disabled="{{busy || (!pending && !summary)}}">{{pending?'恢复原操作':'提交补证'}}</button>
       <button wx:else bindtap="navigationBack">返回</button>
-    </view>
+    </view></mj-bottom-bar>
   </block>
-  <navigator wx:if="{{orderId && !issueId}}" class="service-entry" url="/pages/service/index?type=rental_order&id={{orderId}}">咨询平台客服 ›</navigator>
+  <block wx:if="{{orderId && !issueId}}"><template is="trade-help" data="{{title:'需要人工协助？联系平台客服',sourceUrl:'/pages/service/index?type=rental_order&id='+orderId}}"/></block>
 </view>

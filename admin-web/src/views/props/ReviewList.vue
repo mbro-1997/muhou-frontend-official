@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
@@ -33,7 +35,7 @@ function categoryName(r: ReviewRow) {
   return ["create", "update"].includes(r.actionType) ? "SKU 资料" : "上下架 / 状态";
 }
 function summary(r: ReviewRow) {
-  const parts = [names[r.actionType] || r.actionType];
+  const parts = [names[r.actionType] || "其他申请"];
   if (r.initialQuantity != null) parts.push("初始 " + r.initialQuantity + " 件");
   if (r.quantity != null) parts.push(r.quantity + " 件");
   if (r.quantityDelta != null) parts.push("数量变化 " + r.quantityDelta + " 件");
@@ -121,17 +123,19 @@ function summary(r: ReviewRow) {
         </el-form-item>
       </DeskFilters>
       <div class="desk-scroll">
-        <DeskTable
+        <DeskTable :action-width="104"
           :data="rows"
           :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无符合条件的审核申请'">
-          <el-table-column label="申请编号" min-width="142" prop="id" />
+          <el-table-column label="申请编号" min-width="142">
+            <template #default="{ row }"><DeskCode :value="row.id" /></template>
+          </el-table-column>
           <el-table-column label="审核类型" min-width="94">
             <template #default="{ row: r }">{{ categoryName(r) }}</template>
           </el-table-column>
           <el-table-column label="道具 / SKU" min-width="140">
             <template #default="{ row: r }">
               {{ r.propName }}
-              <small>{{ r.skuCode }}</small>
+              <small><DeskCode :value="r.skuCode" /></small>
             </template>
           </el-table-column>
           <el-table-column label="工厂" min-width="94" prop="factoryName" />
@@ -146,16 +150,14 @@ function summary(r: ReviewRow) {
           </el-table-column>
           <el-table-column label="状态" min-width="94">
             <template #default="{ row: r }">
-              <span class="desk-status" :class="r.auditStatus">{{ names[r.auditStatus] }}</span>
+              <StatusTag :code="r.auditStatus" :label="names[r.auditStatus]" />
             </template>
           </el-table-column>
-          <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-            <template #default="{ row: r }">
-              <el-button :disabled="busy" @click="$emit('open', r)" size="small" link class="desk-row-link">
-                详情
-              </el-button>
-            </template>
-          </el-table-column>
+          <template #actions="{ row: r }">
+            <el-button :disabled="busy" @click="$emit('open', r)" size="small" link class="desk-row-link">
+              详情
+            </el-button>
+          </template>
         </DeskTable>
       </div>
 

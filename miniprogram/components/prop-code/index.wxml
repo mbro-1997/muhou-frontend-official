@@ -1,0 +1,4 @@
+<wxs module="fmt" src="../../templates/display.wxs"/>
+<view wx:if="{{value}}" class="code" bindtap="copy" role="button" aria-label="复制{{label || '编号'}}">
+  <text>{{label ? label + ' ' : ''}}…{{fmt.tail(value)}}</text><text class="copy">复制</text>
+</view>

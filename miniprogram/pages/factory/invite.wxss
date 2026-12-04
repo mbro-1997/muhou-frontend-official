@@ -1,1 +1,3 @@
-@import "common.wxss";
+@import "onboarding.wxss";
+.invite input { font-family:monospace; letter-spacing:1px; }
+.invite .label { margin-top:0; }

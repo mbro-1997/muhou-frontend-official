@@ -1,0 +1,2 @@
+.code { display:inline-flex; align-items:center; gap:6px; min-height:30px; font-size:12px; color:var(--mj-muted); font-variant-numeric:tabular-nums; }
+.copy { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--mj-brand-line); background: var(--mj-paper); color: var(--mj-ink); font-weight: 600; }

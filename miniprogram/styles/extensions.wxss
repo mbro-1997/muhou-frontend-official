@@ -1,0 +1,2 @@
+.date-change { display: flex; justify-content: space-between; align-items: center; padding: 12px 8px; gap: 5px; border-radius: 12px; background: var(--mj-soft); margin: 10px 0; font-size: 12px; }
+.date-change view text { display: block; margin-top: 2px; font-size: 14px; font-weight: 700; }

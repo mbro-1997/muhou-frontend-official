@@ -62,8 +62,17 @@ function wxCall(call, args) {
   );
 }
 require('../../session/page')({
+  copyApplicationNumber(e) {
+    const number = this.data.progress?.[e.currentTarget.dataset.field];
+    if (number) wx.setClipboardData({ data: String(number) });
+  },
+  keyboardChanged(e) {
+    const height = Math.max(0, Number(e.detail.height) || 0);
+    if (height !== this.data.keyboardHeight) this.setData({ keyboardHeight: height });
+  },
   data: {
     ...cleared,
+    keyboardHeight: 0,
     screen: 'account',
     busy: false,
     detail: null,
@@ -86,7 +95,7 @@ require('../../session/page')({
   onHide() {
     ui.hide(this);
     if (this.data.chooser) this.closeChooser();
-    this.setData({ qr: '', guide: false });
+    this.setData({ qr: '', guide: false, keyboardHeight: 0 });
   },
   onUnload() {
     this.onSessionReset();

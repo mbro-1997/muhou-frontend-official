@@ -99,7 +99,7 @@ require('../../session/page')({
   filter(e) {
     if (this.data.busy) return;
     this.setData({
-      status: e.detail.value,
+      status: e.currentTarget?.dataset?.value || e.detail.value,
       page: 0,
       items: [],
       total: '0',

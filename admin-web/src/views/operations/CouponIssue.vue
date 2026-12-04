@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import { formatDateTime } from "../../utils/format";
+import DeskCode from "../../components/DeskCode.vue";
 import { computed, ref } from "vue";
 import { api, ApiError, refreshCsrf } from "../../api/http";
-import { me } from "../../session/state";
+import { me, menus } from "../../session/state";
+import { navigationGroups } from "../../layouts/navigation";
+import DeskRouteButton from "../../components/DeskRouteButton.vue";
 import { useSessionView } from "../../session/view";
 type Receipt = {
   distributionId: string;
@@ -17,6 +21,9 @@ type Input = {
   userIds?: string[];
   audienceFilter?: { businessRole: string; accountStatus: string };
 };
+const historyPath = "/operations/batches";
+const canViewHistory = computed(() => navigationGroups(menus.value, me.value?.permissions || [])
+  .some(group => group.items.some(item => item.routePath === historyPath)));
 const templateId = ref(""),
   mode = ref("selected_users"),
   userIds = ref(""),
@@ -156,16 +163,20 @@ function newIntent() {
 <template>
   <section class="business-view">
     <header class="desk-head">
-      <h1>{{ result ? "成功发放记录" : "主动发放优惠券" }}</h1>
+      <div>
+        <h1>{{ result ? "成功发放记录" : "主动发放优惠券" }}</h1>
+        <p v-if="!result">向指定租赁方或全部有效租赁方批量发券。确认前可以返回修改。</p>
+      </div>
+      <DeskRouteButton v-if="!result && canViewHistory" :to="historyPath">查看发放历史</DeskRouteButton>
       <el-button v-if="result" @click="returnToIssueForm">返回发放入口</el-button>
     </header>
     <p v-if="!me?.permissions.includes('admin:coupon:issue')" role="status">当前账号无发券权限。</p>
-    <form v-else-if="!result" class="record-panel" @submit.prevent="prepare">
+    <form v-else-if="!result" class="record-panel coupon-issue-form" @submit.prevent="prepare">
       <h2>发放设置</h2>
       <fieldset :disabled="busy || !!pending || confirming">
         <label>
           模板版本 ID
-          <el-input v-model.trim="templateId" required />
+          <el-input v-model.trim="templateId" placeholder="请输入券模板版本编号" required />
         </label>
         <label>
           发放对象
@@ -179,19 +190,20 @@ function newIntent() {
             <el-option value="all_users" label="全部有效租赁方" />
           </el-select>
         </label>
-        <label v-if="mode === 'selected_users'">
-          用户 ID（每行一个）
-          <el-input v-model="userIds" rows="4" type="textarea" />
-        </label>
         <label>
           每人数量
           <el-input v-model.number="quantity" type="number" min="1" max="2147483647" required />
         </label>
-        <label>
+        <label class="wide-field" v-if="mode === 'selected_users'">
+          用户 ID（每行一个）
+          <el-input v-model="userIds" placeholder="每行输入一个用户编号" rows="4" type="textarea" />
+        </label>
+        <label class="wide-field">
           发放说明
-          <el-input v-model="reason" maxlength="500" required type="textarea" />
+          <el-input v-model="reason" placeholder="请填写发放原因" maxlength="500" required type="textarea" />
         </label>
       </fieldset>
+      <p class="desk-warning-note">同一请求只发放一次。结果待确认时，请按原请求核对。</p>
       <div class="desk-form-actions">
         <el-button type="primary" native-type="submit" :disabled="busy || !!pending || confirming">
           核对发放信息
@@ -217,7 +229,7 @@ function newIntent() {
     <div v-if="result" class="record-panel">
       <h2>发放成功</h2>
       <p>{{ result.targetCount }} 人，共 {{ result.issuedQuantity }} 张</p>
-      <p>批次 {{ result.distributionId }} · {{ result.completedAt }}</p>
+      <p>批次 <DeskCode :value="result.distributionId" /> · {{ formatDateTime(result.completedAt) }}</p>
     </div>
   </section>
 </template>

@@ -19,6 +19,9 @@ const labels = {
   converted_to_order: "已转订单",
 };
 const reasons = {
+  CHECKLIST_LIMIT_REACHED: "未转单清单已达 3 张",
+  SCHEME_LIMIT_REACHED: "未归档方案已达 10 个，请先归档已有方案",
+  ACCOUNT_ACTION_RESTRICTED: "账号当前受限，暂不能下单",
   TRADING_NOT_ENABLED: "交易入口尚未开放",
   CHECKLIST_NOT_CURRENT: "请先切换为当前清单",
   CHECKLIST_EMPTY: "请先选择道具",

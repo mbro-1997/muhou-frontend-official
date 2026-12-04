@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import StatusTag from "../../components/StatusTag.vue";
+import DeskCode from "../../components/DeskCode.vue";
 import DeskFilters from "../../components/DeskFilters.vue";
 import DeskTable from "../../components/DeskTable.vue";
 import DeskPager from "../../components/DeskPager.vue";
@@ -6,7 +8,6 @@ import DeskQueueMetrics from "../../components/DeskQueueMetrics.vue";
 import { useDetailScroll } from "../../layouts/detail-scroll";
 import DeskPanel from "../../components/DeskPanel.vue";
 import OpenArbitration from "./OpenArbitration.vue";
-import "../trading/trading.css";
 import { onMounted, ref } from "vue";
 import { useSessionView } from "../../session/view";
 import { me } from "../../session/state";
@@ -235,37 +236,41 @@ function resetFilters() {
         </el-form-item>
       </DeskFilters>
 
-      <DeskTable :data="rows" :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无匹配的履约风险'">
-        <el-table-column label="风险编号" min-width="138" prop="id" />
-        <el-table-column label="逾期来源订单" min-width="138" prop="sourceOrderId" />
-        <el-table-column label="受影响订单" min-width="94" prop="affectedOrderId" />
+      <DeskTable :action-width="104" :data="rows" :empty-text="busy ? '正在读取…' : message ? '读取失败' : '暂无匹配的履约风险'">
+        <el-table-column label="风险编号" min-width="138">
+          <template #default="{ row }"><DeskCode :value="row.id" /></template>
+        </el-table-column>
+        <el-table-column label="逾期来源订单" min-width="138">
+          <template #default="{ row }"><DeskCode :value="row.sourceOrderId" /></template>
+        </el-table-column>
+        <el-table-column label="受影响订单" min-width="94">
+          <template #default="{ row }"><DeskCode :value="row.affectedOrderId" /></template>
+        </el-table-column>
         <el-table-column label="SKU / SN" min-width="138">
-          <template #default="{ row: r }">{{ r.skuId }} · {{ r.snId || "按数量核对" }}</template>
+          <template #default="{ row: r }"><DeskCode :value="r.skuId" /> · <DeskCode :value="r.snId || '按数量核对'" /></template>
         </el-table-column>
         <el-table-column label="影响时间" min-width="108">
-          <template #default>未提供</template>
+          <template #default><span class="desk-missing">—</span></template>
         </el-table-column>
         <el-table-column label="风险登记时间" min-width="138">
           <template #default="{ row: r }">{{ time(r.createdAt) }}</template>
         </el-table-column>
         <el-table-column label="当前状态" min-width="94">
-          <template #default="{ row: r }">{{ statuses[r.status] }}</template>
+          <template #default="{ row: r }"><StatusTag :code="r.status" :label="statuses[r.status]" /></template>
         </el-table-column>
         <el-table-column label="建议动作" min-width="94">
-          <template #default>未提供</template>
+          <template #default><span class="desk-missing">—</span></template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" :show-overflow-tooltip="false" width="104">
-          <template #default="{ row: r }">
-            <el-button
-              :disabled="busy || !!pending"
-              @click="openDetail(r.id)"
-              size="small"
-              link
-              class="desk-row-link">
-              详情
-            </el-button>
-          </template>
-        </el-table-column>
+        <template #actions="{ row: r }">
+          <el-button
+            :disabled="busy || !!pending"
+            @click="openDetail(r.id)"
+            size="small"
+            link
+            class="desk-row-link">
+            详情
+          </el-button>
+        </template>
       </DeskTable>
 
       <DeskPager :page="page" :total="total" :busy="busy" @turn="load(page + $event)" />
@@ -277,7 +282,7 @@ function resetFilters() {
         :source-id="detail.risk.id"
         source-type="overdue_impact" />
       <h2>风险联系记录</h2>
-      <p>来源订单 {{ detail.risk.sourceOrderId }} · 受影响订单 {{ detail.risk.affectedOrderId }}</p>
+      <p>来源订单 <DeskCode :value="detail.risk.sourceOrderId" /> · 受影响订单 <DeskCode :value="detail.risk.affectedOrderId" /></p>
       <section aria-label="逾期审核依据">
         <h3>{{ bands[detail.overdueReview.band] }}</h3>
         <p>
@@ -301,7 +306,7 @@ function resetFilters() {
         · {{ time(note.createdAt) }}
         <p>{{ note.summary }}</p>
         <p v-for="reference in note.references" :key="reference.relationType + reference.relationId">
-          {{ reference.relationId }}
+          <DeskCode :value="reference.relationId" />
         </p>
       </article>
       <form
@@ -340,7 +345,7 @@ function resetFilters() {
                   ? "来源订单"
                   : "受影响订单"
               }}
-              {{ reference.relationId }}
+              <DeskCode :value="reference.relationId" />
             </el-checkbox>
           </el-checkbox-group>
         </fieldset>

@@ -1,0 +1,24 @@
+<block wx:if="{{application && !editing}}">
+  <view class="status-hero {{application.status}}">
+    <view class="status-icon">{{application.status==='pending'?'…':application.status==='rejected'||application.status==='expired'?'!':'✓'}}</view>
+    <view><view class="status-heading">{{heading}}</view>
+      <view class="status-note" wx:if="{{application.status==='pending'}}">原申请正在审核，审核期间不可修改材料。</view>
+      <view class="status-note" wx:elif="{{application.status==='verified'}}">实名审核已通过，可继续办理租赁下单。</view>
+      <view class="status-note" wx:elif="{{application.status==='approved'}}">学生身份已确认，权益生效仍需完成实名认证。</view>
+    </view>
+  </view>
+  <view class="reject" wx:if="{{application.rejectReason}}">驳回原因：{{application.rejectReason}}</view>
+  <view class="mj-card verify-card">
+    <view class="kv-row" wx:if="{{domain==='realname'}}"><text class="kv-k">本人信息</text><text class="kv-v">{{application.realNameMasked}} · {{application.idCardMasked}}</text></view>
+    <view class="kv-row" wx:else><text class="kv-k">学校名称</text><text class="kv-v">{{application.schoolName}}</text></view>
+    <view class="kv-row" wx:if="{{application.applicationNo}}" data-value="{{application.applicationNo}}" bindtap="copyNumber" role="button"><text class="kv-k">申请编号</text><text class="kv-v">{{application.shortNo}} · 复制</text></view>
+    <view class="kv-row"><text class="kv-k">提交时间</text><text class="kv-v">{{application.submittedDisplay}}</text></view>
+    <view class="kv-row" wx:if="{{application.reviewedDisplay}}"><text class="kv-k">审核时间</text><text class="kv-v">{{application.reviewedDisplay}}</text></view>
+    <view class="kv-row" wx:if="{{domain==='student' && application.expireAt}}"><text class="kv-k">有效期至</text><text class="kv-v">{{application.expireDisplay}}</text></view>
+  </view>
+  <view class="hint" wx:if="{{domain==='realname'}}">人工审核不代表联网或人脸核验。认证奖励功能后续开放，本次不发放奖励。</view>
+  <block wx:else>
+    <view class="hint">实名状态：{{realnameLabel}}。学生认证与实名认证独立；首期全额押金，本次认证不发券。</view>
+    <button class="secondary" bindtap="realname" wx:if="{{current.realnameStatus !== 'verified'}}">查看实名认证</button>
+  </block>
+</block>

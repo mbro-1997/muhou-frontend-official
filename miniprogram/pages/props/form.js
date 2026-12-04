@@ -35,7 +35,10 @@ require("../../session/page")({
   data: {
     dirty: false,
     fields: empty,
-    assetTypes: [{"key": "assetType", "title": "资产类型 *", "options": [{"code": "A_ASSET", "label": "A 类 · 一物一码"}, {"code": "B_CONSUMABLE", "label": "B 类 · 数量管理"}]}],
+    assetTypes: [
+      { code: "A_ASSET", label: "A 类 · 一物一码", note: "逐件追踪，独立标签" },
+      { code: "B_CONSUMABLE", label: "B 类 · 数量管理", note: "按同款 SKU 计库存" },
+    ],
     assetType: "A_ASSET",
     mode: "create",
     id: "",
@@ -118,9 +121,10 @@ require("../../session/page")({
   },
   chooseType(e) {
     if (this.data.busy || this.data.locked) return;
-    if (this.data.id || this.data.assetType === e.detail.value) return;
+    const value = e.currentTarget.dataset.value;
+    if (this.data.id || this.data.assetType === value || !this.data.assetTypes.some(t => t.code === value)) return;
     dirty(this);
-    this.setData({ assetType: e.detail.value });
+    this.setData({ assetType: value });
   },
   select(e) {
     if (this.data.busy || this.data.locked) return;

@@ -1,5 +1,13 @@
+const colors = require("../../styles/native-colors");
+const { displayDay, displaySecond } = require('../../services/display-time');
 const api = require('../../services/trading'),
   ui = require('../../services/trading-page');
+const resultColors = { success: colors.ink, pending: colors.heroEnd, failed: colors.dangerDark };
+function resultTone(status) {
+  if (status === 'paid' || status === 'refunded_closed') return 'success';
+  if (status === 'closed' || status === 'expired') return 'failed';
+  return 'pending';
+}
 require('../../session/page')({
   data: {
     id: '',
@@ -9,6 +17,10 @@ require('../../session/page')({
     remaining: '',
     manual: false,
     pending: false,
+  },
+  copyNumber() {
+    const number = this.data.detail && this.data.detail.batchNo;
+    if (number) wx.setClipboardData({ data: number });
   },
   onLoad(q) {
     this.setData({ id: q.id });
@@ -31,6 +43,10 @@ require('../../session/page')({
     return ui.run(this, async (current) => {
       const detail = await api.get('/api/me/checkout-batches/' + this.data.id);
       if (!current()) return;
+      const tone = resultTone(detail.status);
+      if (tone !== this.data.detail?.tone && wx.setNavigationBarColor) {
+        wx.setNavigationBarColor({ frontColor: colors.paper, backgroundColor: resultColors[tone] });
+      }
       const left = Math.max(
         0,
         Math.ceil((api.dateMillis(detail.payment.expireAt) - Date.now()) / 1000),
@@ -38,12 +54,14 @@ require('../../session/page')({
       this.setData({
         detail: {
           ...detail,
+          tone,
           couponReturn: {
             ...detail.couponReturn,
-            validUntilText: api.displayTime(detail.couponReturn.validUntil),
+            validUntilText: displayDay(detail.couponReturn.validUntil),
           },
-          label: api.labels[detail.status] || detail.status,
+          label: api.labels[detail.status] || "付款状态待核实",
           amounts: api.amounts(detail.amounts),
+          paidAtText: displaySecond(detail.payment.paidAt),
           paid: api.money(detail.payment.paidFen),
           refunded: api.money(detail.payment.refundedFen),
         },
