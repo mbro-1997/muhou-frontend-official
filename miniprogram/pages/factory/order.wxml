@@ -48,6 +48,10 @@
       <view class="row strong"><text>现金实付</text><text>¥{{show.money(detail.paid)}}</text></view>
       <view class="link" bindtap="rules">取消与退款规则 ›</view>
     </view>
+    <view wx:if="{{detail.canViewRefunds}}" id="factory-refunds" class="mj-card section"><view class="heading">退款记录</view>
+      <view wx:if="{{detail.refundLabel}}" class="row"><text>退款状态</text><text>{{detail.refundLabel}}</text></view>
+      <view wx:for="{{detail.refundIds}}" wx:key="*this" class="row"><text>退款编号</text><text>{{show.shortId(item)}}</text></view>
+    </view>
     <view class="mj-card section"><view class="row"><text>订单编号</text><view>{{show.shortId(detail.orderNo)}} <button class="copy-id" bindtap="copyNumber">复制</button></view></view>
       <navigator wx:if="{{detail.orderStatus==='completed'}}" url="/pages/reviews/detail?type=rental_order&id={{id}}">订单评价 ›</navigator>
       <button wx:if="{{canAccept || canReject}}" class="entry-link" bindtap="load" disabled="{{busy}}">刷新状态</button>

@@ -119,7 +119,7 @@ require("../../session/page")({
         tags: this.data.selected,
         content: this.data.content.trim() || null,
       });
-      if (this.data.type === "rental_order" && this.data.reviewerRole === "demander")
+      if (this.data.type === "rental_order")
         require("../../services/trading").revision.orders++;
       if (current()) {
         this.setData({ review });

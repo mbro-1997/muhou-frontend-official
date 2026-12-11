@@ -5,7 +5,7 @@ const account = require("../services/account"),
   factory = require("../services/factory"),
   routes = require("../constants/routes"),
   warehouse = require("./warehouse");
-const { displayMinute } = require("../services/display-time");
+const factoryStages = require("../services/factory-order-stages");
 const menu = require("./factory-menu");
 const menuRoutes = new Map(menu.flatMap(group => group.items.map(item => [item.key, item.url])));
 module.exports = function (index, renter) {
@@ -28,6 +28,7 @@ module.exports = function (index, renter) {
       factoryProfile: null,
       factoryContext: null,
       factoryMenus: menu,
+      factoryStageLinks: factoryStages.filters.slice(1),
       tradeOverview: null, tradeOrders: [], tradePage: 0, tradeTotal: "0", tradeMessage: "", tradeBusy: false,
     },
     onShow() {
@@ -159,9 +160,9 @@ module.exports = function (index, renter) {
       const current = () => session.isCurrent(owner) && round === this.rootRound;
       try {
         const lastPage = append ? this.data.tradePage + 1 : Math.max(1, this.data.tradePage);
-        const overview = append ? this.data.tradeOverview : await api.get("/api/me/factory-orders/overview");
+        const overview = append ? this.data.tradeOverview : await api.get("/api/me/factory-orders/overview?format=stage");
         if (!current()) return;
-        const result = await readOrderWindow("/api/me/factory-orders?view=factory_pending", lastPage,
+        const result = await readOrderWindow("/api/me/factory-orders?format=stage&view=factory_pending", lastPage,
           append ? this.data.tradeOrders : null, current);
         if (!result || !current()) return;
         const { items: rows, page: loadedPage, total, exhausted } = result;
@@ -174,11 +175,7 @@ module.exports = function (index, renter) {
         }
         this.tradeDeadline = deadline;
         this.tradeRevision = revision;
-        this.setData({ tradeOverview: overview, tradeOrders: rows.map(row => {
-          const accepting = row.displayStatus === "pending_accept";
-          const due = accepting ? row.acceptDeadlineAt : row.nextDeadlineAt;
-          return { ...row, homeDeadline: due ? (accepting ? "接单截止 " : "处理截止 ") + displayMinute(due) : "" };
-        }), tradePage: loadedPage, tradeTotal: total, tradeExhausted: exhausted });
+        this.setData({ tradeOverview: overview, tradeOrders: rows, tradePage: loadedPage, tradeTotal: total, tradeExhausted: exhausted });
       } catch (error) {
         if (current()) {
           if ([401,403,404].includes(error.status)) this.setData({ tradeOrders: [], tradeOverview: null, tradePage: 0, tradeTotal: "0" });
@@ -193,11 +190,11 @@ module.exports = function (index, renter) {
       if (!this.data.tradeExhausted && this.data.tradeOrders.length < Number(this.data.tradeTotal)) return this.factoryOrdersLoad(null, true);
     },
     factoryScan: warehouse.scan,
-    factoryVerify(e) {
-      wx.navigateTo({ url: "/pages/factory/fulfillment?id=" + e.currentTarget.dataset.id + "&view=returnCheck" });
+    invalidateFactoryOverview() { this.tradeRevision = -1; },
+    factoryOrderList(e) {
+      this.invalidateFactoryOverview();
+      wx.navigateTo({ url: "/pages/factory/orders?view=" + (e.currentTarget.dataset.view || "all") });
     },
-    factoryOrder(e){wx.navigateTo({url:"/pages/factory/order?id="+e.currentTarget.dataset.id});},
-    factoryOrderList(e){wx.navigateTo({url:"/pages/factory/orders?view="+(e.currentTarget.dataset.view||"all")});},
     factoryOpen(e) {
       const key = e.currentTarget.dataset.key;
       const destination = menuRoutes.get(key);

@@ -210,3 +210,41 @@ test('租赁卡片按类型和编号去重，核实中的批次只能查看进�
   assert.equal(f.pending[2].args[0], '/api/me/rental-order-feed?view=returning&page=1');
   f.pending[2].resolve({items:[],total:'0'}); await filtered;
 });
+
+test('factory stages separate return progress, freight actions and each party’s review eligibility', () => {
+  const stages = require('../miniprogram/services/factory-order-stages');
+  assert.deepEqual(stages.filters.map(item => item.code), [
+    'all', 'pending_acceptance', 'pending_outbound', 'pending_receipt', 'renting',
+    'returning', 'pending_review', 'completed', 'closed',
+  ]);
+  assert.deepEqual(['return_in_transit','return_checking','return_closed','pending_freight_declaration']
+    .map(code => stages.detailNames[code]), ['归还途中','待归还核验','已核验，待结清','待申报运费']);
+  const make = (stageDetail, actions) => stages.visibleActions({ id:'order', stageDetail, availableActions:actions });
+  assert.deepEqual(make('pending_review', []), []);
+  assert.equal(make('pending_review', ['submit_review'])[0].url, '/pages/reviews/detail?type=rental_order&id=order');
+  assert.equal(make('pending_freight_declaration', ['transport_expense'])[0].label, '申报运费');
+  assert.equal(make('return_closed', ['transport_expense'])[0].label, '运费资料');
+  const deciding = { id:'order', availableActions:['accept','reject'], acceptDeadlineAt:instant };
+  assert.equal(stages.visibleActions(deciding, Date.parse(instant)-1).length, 2);
+  assert.deepEqual(stages.visibleActions(deciding, Date.parse(instant)), []);
+});
+
+test('factory stage keyword is kept on append and changing the view restarts the search', async () => {
+  const f = fixture('factory/orders'), p = f.page;
+  p.onLoad({view:'accepted'});
+  assert.equal(p.data.view, 'pending_outbound');
+  p.keyword({detail:{value:' 道具 '}});
+  async function check(work, view, page, id) {
+    await tick();
+    const req = f.pending.at(-1);
+    assert.equal(req.args[0], '/api/me/factory-orders?format=stage&view=' + view + '&keyword=%E9%81%93%E5%85%B7&page=' + page);
+    req.resolve({items:[{...summary, id}], total:'3'});
+    await work;
+  }
+  await check(p.search(), 'pending_outbound', 1, 'first');
+  await check(p.onReachBottom(), 'pending_outbound', 2, 'next');
+  assert.equal(p.data.items.length, 2);
+  await check(p.filter({currentTarget:{dataset:{value:'returning'}}}), 'returning', 1, 'returned');
+  assert.equal(p.data.items.length, 1);
+  assert.equal(p.data.items[0].id, 'returned');
+});

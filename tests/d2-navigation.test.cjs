@@ -9,7 +9,7 @@ function fixture(role='supplier'){
  return {load,page,wx,requests,nav,scroll,storage,table,context,profile};
 }
 test('two role roots have four tabs; factory home loads its overview and pending orders once on ordinary return',async()=>{
- const f=fixture();const home=f.page('home/index');await home.onShow();assert.equal(home.data.factoryRoot,true);assert.equal(f.page.tab.items.map(x=>x.text).join(','),'首页,发布,仓库,我的');assert.deepEqual(f.requests,["/api/me/factory-orders/overview","/api/me/factory-orders?view=factory_pending&page=1"]);
+ const f=fixture();const home=f.page('home/index');await home.onShow();assert.equal(home.data.factoryRoot,true);assert.equal(f.page.tab.items.map(x=>x.text).join(','),'首页,发布,仓库,我的');assert.deepEqual(f.requests,["/api/me/factory-orders/overview?format=stage","/api/me/factory-orders?format=stage&view=factory_pending&page=1"]);
  home.onHide();await home.onShow();assert.equal(f.requests.length,2);
  const mine=f.page('mine/index');await mine.onShow();assert.equal(mine.data.factoryRoot,true);assert.equal(mine.data.factoryMenus.flatMap(group=>group.items).filter(x=>x.key==='ledger').length,1);mine.factoryOpen({currentTarget:{dataset:{key:'rules'}}});assert.equal(f.nav.pop(),'/pages/factory/rules?readOnly=1');
  const r=fixture('demander');await r.page('plan/index').onShow();assert.equal(r.page.tab.items.map(x=>x.text).join(','),'首页,方案,清单,我的');

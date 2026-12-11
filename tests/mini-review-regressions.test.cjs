@@ -135,7 +135,7 @@ test("factory pending orders load the next page once on repeated bottom events",
   const run = p.onReachBottom();
   await p.onReachBottom();
   assert.equal(f.pending.length, 1);
-  assert.equal(f.pending[0].args[0], "/api/me/factory-orders?view=factory_pending&page=2");
+  assert.equal(f.pending[0].args[0], "/api/me/factory-orders?format=stage&view=factory_pending&page=2");
   f.pending[0].resolve({ total:"2", items:[{id:"next", displayStatus:"pending_accept", amounts:{rentFen:100}, paidFen:100, refundedFen:0, deductedFen:0}] });
   await run;
   assert.equal(p.data.tradePage, 2);

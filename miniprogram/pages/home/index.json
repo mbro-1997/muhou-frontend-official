@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "首页",
   "usingComponents": {
+    "factory-order-card": "/components/factory-order-card/index",
     "prop-grid": "/components/prop-grid/index",
     "login-sheet": "/components/login-sheet/index",
     "coupon-offers": "/components/coupon-offers/index",

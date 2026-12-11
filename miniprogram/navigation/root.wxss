@@ -6,7 +6,7 @@
 .factory-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:18px; font-weight:800; }
 .factory-avatar,.asset-letter { flex:none; display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:13px; background:var(--mj-ink); color:var(--mj-brand); font-weight:800; font-size:21px; }
 
-.factory-root .factory-hero-btn,.factory-root .factory-task-action,.publish-go { width:auto; min-width:0; margin:0; padding:7px 13px; flex:none; white-space:nowrap; border-radius:999px; background:var(--mj-brand); color:var(--mj-ink); font-size:12px; font-weight:700; line-height:18px; }
+.factory-root .factory-hero-btn,.publish-go { width:auto; min-width:0; margin:0; padding:7px 13px; flex:none; white-space:nowrap; border-radius:999px; background:var(--mj-brand); color:var(--mj-ink); font-size:12px; font-weight:700; line-height:18px; }
 .factory-root .muted { color:var(--mj-muted); font-size:12px; line-height:1.5; }
 .factory-root .panel,.factory-root .factory-publish { background:var(--mj-paper); border:1px solid var(--mj-line); border-radius:16px; padding:14px; margin:0 0 12px; }
 .factory-order-grid,.publish-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
@@ -15,17 +15,10 @@
 .factory-root .kpi-alert { background:var(--mj-canvas); color:var(--mj-danger-ink); }
 .factory-order-grid text { font-size:12px; font-weight:500; }
 .factory-root .factory-text-action { width:auto; margin:0; padding:3px 0; background:transparent; color:var(--mj-muted); font-size:12px; font-weight:650; line-height:22px; }
+.factory-special-links { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .factory-root button.factory-refunds { display:flex; justify-content:space-between; align-items:center; width:100%; background:var(--mj-soft); margin-top:9px; padding:5px 9px; border-radius:8px; }
 .factory-root button.factory-refunds.kpi-alert { background:var(--mj-canvas); color:var(--mj-danger-ink); }
 .factory-home-state,.factory-root .empty { padding:24px 8px; text-align:center; color:var(--mj-muted); }
-.factory-task { padding:12px; margin-top:8px; background:var(--mj-soft); border:1px solid var(--mj-line-light); border-radius:13px; }
-.factory-task-top,.factory-task-meta,.factory-task-bottom { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.factory-task-title { margin:7px 0; font-size:15px; font-weight:800; }
-.factory-task-meta,.factory-task-bottom { font-size:12px; color:var(--mj-muted); }
-.factory-task-bottom { border-top:1px solid var(--mj-line); padding-top:8px; margin-top:8px; color:var(--mj-brand-ink); }
-.factory-root .order-tail { color:var(--mj-muted); font-size:11px; }
-.factory-task .pill { padding:2px 9px; background:var(--mj-brand-soft); border-radius:999px; font-size:11px; font-weight:700; }
-.task-money { font-size:15px; font-weight:750; color:var(--mj-price); }
 .factory-root button.factory-publish { flex-direction:column; align-items:stretch; justify-content:flex-start; width:100%; max-width:none; position:relative; padding:16px; border-left:5px solid var(--mj-ink); white-space:normal; text-align:left; line-height:1.45; }
 .factory-root button.factory-publish.quantity { border-left-color:var(--mj-brand); }
 .factory-publish.quantity .asset-letter { background:var(--mj-brand); color:var(--mj-ink); }
@@ -50,4 +43,3 @@
 .factory-root .warehouse-page-button { width:100%; min-width:0; min-height:44px; margin:0; padding:8px 4px; }
 .factory-root .feedback { margin:10px 0; }
 .factory-root .error { background:var(--mj-canvas); color:var(--mj-danger-ink); }
-.factory-task .checking { background:var(--mj-ink); color:var(--mj-brand); }

@@ -11,7 +11,6 @@
 .trade .result-hero .badge { white-space: normal; word-break: break-all; max-width: 44%; }
 .trade button.history-link { width: auto; margin: 10px 0 0 auto; border-radius: 999px; font-size: 12px; color: var(--mj-success-ink); }
 .evaluate-order { flex: 1.5; padding: 12px; background: var(--mj-brand); border-radius: 999px; font-weight: 700; text-align: center; }
-.trade .service-grid button:first-child { color: var(--mj-success-ink); background: var(--mj-success-bg); }
 
 .trade .result-hero { margin: -16px calc(0px - var(--mj-edge)) 14px; padding: 14px 16px 26px; border-radius: 0 0 22px 22px; background: linear-gradient(180deg,var(--mj-ink),var(--mj-hero-end)); }
 .result-hero .heading { color: var(--mj-brand); }

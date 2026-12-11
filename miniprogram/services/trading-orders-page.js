@@ -1,4 +1,5 @@
 const readOrderWindow = require("./read-order-window");
+const factoryStages = require('./factory-order-stages');
 const feed = require('./rental-order-feed');
 const api = require('./trading'),
   ui = require('./trading-page');
@@ -19,32 +20,13 @@ module.exports = function (factory) {
       factory,
       busy: false,
       message: '',
-      orderFilters: [{ key: 'view', title: '订单状态', options: factory ? [
-        { code: 'all', label: '全部状态' },
-        { code: 'factory_pending', label: '待处理' },
-        { code: 'pending_accept', label: '待接单' },
-        { code: 'accepted', label: '待出库' },
-        ...[
-          'pending_receipt',
-          'renting',
-          'overdue',
-          'return_in_transit',
-          'return_checking',
-          'return_closed',
-          'completed',
-        ].map((code) => ({ code, label: api.labels[code] })),
-        { code: 'cancelled', label: '已终止' },
-        { code: 'exceptions', label: '异常与争议' },
-        { code: 'refund_exception', label: '退款异常' },
-      ] : feed.filters }],
+      orderFilters: [{ key: 'view', title: '订单状态', options: factory ? factoryStages.filters : feed.filters }],
     },
     onLoad(q) {
-      if (!factory || q.view) {
-        // 从「我的」重新进列表时，显式筛选优先于上一次列表的缓存；详情返回不会触发 onLoad。
-        require('../navigation/state').forget(this);
-        const view = factory || feed.filters.some(option => option.code === q.view) ? q.view : 'all';
-        this.setData({ view });
-      }
+      require('../navigation/state').forget(this);
+      const view = factory ? factoryStages.normalize(q.view)
+        : feed.filters.some(option => option.code === q.view) ? q.view : 'all';
+      this.setData({ view, specialViewLabel: factory ? factoryStages.special[view] || '' : '' });
     },
     onShow() {
       ui.show(this);
@@ -79,7 +61,7 @@ module.exports = function (factory) {
           ? Math.max(1, this.data.page)
           : 1;
         const startedAt = Date.now();
-        const path = endpoint + '?view=' + this.data.view +
+        const path = endpoint + (factory ? '?format=stage&view=' : '?view=') + this.data.view +
           (this.data.submittedKeyword ? '&keyword=' + encodeURIComponent(this.data.submittedKeyword) : '');
         const result = await read(path, target, append ? this.data.items : null, current);
         if (!result || !current()) return;
@@ -115,6 +97,7 @@ module.exports = function (factory) {
       if (this.data.busy) return;
       this.setData({
         view: e.currentTarget?.dataset?.value || e.detail.value,
+        specialViewLabel: '',
         page: 0,
         items: [],
         total: '0',
@@ -124,7 +107,7 @@ module.exports = function (factory) {
     },
     clearFilters() {
       if (this.data.busy) return;
-      this.setData({ view: 'all', keyword: '' });
+      this.setData({ view: 'all', keyword: '', specialViewLabel: '' });
       return this.search();
     },
     keyword(e) {
@@ -153,6 +136,7 @@ module.exports = function (factory) {
       )
         return this.load(null, true);
     },
+    invalidateFactoryList() { this.setData({ loadedRevision: -1 }); },
     openFeedCard(e) {
       const { key, action } = e.currentTarget.dataset;
       const row = this.data.items.find(item => item.key === key);

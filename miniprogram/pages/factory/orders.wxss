@@ -1,9 +1,1 @@
 @import "../../styles/order-list.wxss";
-
-.factory-order-info { background:var(--mj-soft); border-radius:12px; margin:0 12px; padding:8px 12px; }
-.factory-order-info>view { display:flex; justify-content:space-between; gap:8px; font-size:13px; line-height:1.8; }
-.factory-order-info>view>text:first-child { color:var(--mj-muted); }
-.factory-order-foot { border:0; }
-.factory-order-foot .order-price { color:var(--mj-price); font-size:18px; font-weight:750; }
-.factory-order-foot .open-order { border:1px solid var(--mj-line); border-radius:999px; padding:5px 14px; color:var(--mj-ink); }
-.factory-order-foot .accept { background:var(--mj-brand); }

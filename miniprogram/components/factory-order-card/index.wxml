@@ -1,0 +1,15 @@
+<wxs module="show" src="../../templates/display.wxs"/>
+<view class="card" bindtap="open">
+  <view class="row"><text class="title">{{progress}}</text><mj-status-tag tone="neutral" label="{{stageLabel}}"/></view>
+  <view class="meta">{{order.factoryName}} · 订单 #{{show.tail(order.orderNo)}}</view>
+  <view class="meta">租期 {{order.startDate}} 至 {{order.endDate}}</view>
+  <view wx:if="{{order.stageDetail==='pending_accept'}}" class="meta">接单截止 {{order.listDeadline}}</view>
+  <view wx:elif="{{order.nextDeadlineAt}}" class="meta">处理截止 {{nextDeadline}}</view>
+  <view wx:if="{{notices.length}}" class="tags"><mj-status-tag wx:for="{{notices}}" wx:key="*this" tone="warning" label="{{item}}"/></view>
+  <view class="foot"><text>实付 ¥{{show.money(order.paid)}}</text><text class="meta">详情 ›</text></view>
+  <view wx:if="{{order.refundedFen>0}}" class="meta">已退回 ¥{{show.money(order.refunded)}}</view>
+  <view wx:if="{{order.deductedFen>0}}" class="meta">已扣取消费 ¥{{show.money(order.deducted)}}</view>
+  <view wx:if="{{buttons.length}}" class="buttons">
+    <button wx:for="{{buttons}}" wx:key="code" data-code="{{item.code}}" catchtap="act">{{item.label}}</button>
+  </view>
+</view>

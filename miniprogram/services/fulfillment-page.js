@@ -58,10 +58,13 @@ function initialView(f) {
   if (f.receipt.confirmedAt) return 'shipment';
   return f.outbound.outboundAt ? 'receipt' : 'outbound';
 }
-function formFor(view, root) {
+function formFor(view, root, selectedMethod) {
   const at = displayMinute(root.sentAt || root.expectedArrivalAt);
   return {
-    handoverMethod: '', disputed: false,
+    handoverMethod: view === 'shipment' && root.method === 'user_return'
+      ? selectedMethod || (root.trackingNo || root.carrierName ? 'carrier' : 'self_delivery')
+      : '',
+    disputed: false,
     remark: root.remark || '',
     trackingNo: root.trackingNo || '',
     carrierName: root.carrierName || '',
@@ -274,6 +277,7 @@ module.exports = function fulfillmentPage(factory) {
       clearInterval(this.countdownTimer);
       cancelDevice(this);
       this.dirty = false;
+      this.selectedHandoverMethod = null;
     },
     async read(current) {
       const [context, order] = await Promise.all([
@@ -305,7 +309,7 @@ module.exports = function fulfillmentPage(factory) {
         }));
         if (!current()) return;
       }
-      const form = this.dirty ? this.data.form : formFor(view, model.root);
+      const form = this.dirty ? this.data.form : formFor(view, model.root, this.selectedHandoverMethod);
       const dates = {};
       for (const key of [
         'startAt',
@@ -440,6 +444,7 @@ module.exports = function fulfillmentPage(factory) {
     },
     edit(e) {
       this.dirty = true;
+      if (e.currentTarget.dataset.field === 'handoverMethod') this.selectedHandoverMethod = e.detail.value;
       this.setData({
         ['form.' + e.currentTarget.dataset.field]: e.detail.value,
       });
@@ -639,6 +644,7 @@ module.exports = function fulfillmentPage(factory) {
     },
     closeIssue() {
       if (this.data.busy || this.data.pending) return;
+      if (this.data.view === 'shipment') return this.navigationBack();
       this.setData({ issueOpen: false });
       wx.setNavigationBarTitle({ title: titles[this.data.view] });
     },
@@ -694,7 +700,9 @@ module.exports = function fulfillmentPage(factory) {
           hint(effect === 'paused' ? '已提交问题，普通履约已暂停' : '已提交问题，订单继续履约');
           const issueId = (result.receipt || result).resourceId;
           if (issueId) {
-            wx.navigateTo({ url: '/pages/orders/issues?id=' + this.data.id + '&issueId=' + issueId });
+            const url = '/pages/orders/issues?id=' + this.data.id + '&issueId=' + issueId;
+            if (scene === 'in_use') wx.redirectTo({ url });
+            else wx.navigateTo({ url });
           } else {
             await this.read(current);
           }

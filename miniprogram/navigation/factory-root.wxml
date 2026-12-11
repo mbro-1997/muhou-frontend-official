@@ -19,27 +19,21 @@
 <block wx:if="{{rootIndex===0}}">
   <view class="panel">
     <mj-heading title="租赁订单">
-      <button class="factory-text-action" bindtap="factoryOrderList">全部订单{{tradeOverview?' '+tradeOverview.allOrderCount:''}} ›</button></mj-heading>
+      <button class="factory-text-action" bindtap="factoryOrderList">全部订单{{tradeOverview?' '+tradeOverview.stageCounts.all:''}} ›</button></mj-heading>
     <view class="factory-order-grid">
-      <view class="{{tradeOverview.pendingAcceptCount>0?'kpi-pending':''}}" data-view="pending_accept" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.pendingAcceptCount:'—'}}<text>待接单</text></view>
-      <view class="{{tradeOverview.pendingOutboundCount>0?'kpi-pending':''}}" data-view="pending_outbound" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.pendingOutboundCount:'—'}}<text>待出库</text></view>
-      <view class="{{tradeOverview.returnCheckingCount>0?'kpi-pending':''}}" data-view="return_checking" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.returnCheckingCount:'—'}}<text>待核验</text></view>
-      <view class="{{tradeOverview.exceptionOrderCount>0?'kpi-alert':''}}" data-view="exceptions" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.exceptionOrderCount:'—'}}<text>异常处理</text></view>
+      <view wx:for="{{factoryStageLinks}}" wx:key="code" class="{{tradeOverview.stageCounts[item.code]>0?'kpi-pending':''}}" data-view="{{item.code}}" bindtap="factoryOrderList">{{tradeOverview?tradeOverview.stageCounts[item.code]:'—'}}<text>{{item.label}}</text></view>
+    </view>
+    <view class="factory-special-links">
+      <button class="factory-text-action" data-view="return_checking" bindtap="factoryOrderList">待核验 {{tradeOverview?tradeOverview.returnCheckingCount:'—'}} ›</button>
+      <button class="factory-text-action" data-view="exceptions" bindtap="factoryOrderList">异常处理 {{tradeOverview?tradeOverview.exceptionOrderCount:'—'}} ›</button>
     </view>
     <button class="factory-text-action factory-refunds {{tradeOverview.refundExceptionCount>0?'kpi-alert':''}}" data-view="refund_exception" bindtap="factoryOrderList"><text>退款异常</text><text>{{tradeOverview?tradeOverview.refundExceptionCount:'—'}} ›</text></button>
   </view>
   <view wx:if="{{tradeMessage}}" class="feedback">{{tradeMessage}}<button bindtap="factoryOrdersRetry">重试读取</button></view>
   <view class="panel">
     <mj-heading title="待处理租赁订单">
-      <button class="factory-text-action" data-view="factory_pending" bindtap="factoryOrderList">查看全部 ›</button></mj-heading>
-    <view wx:for="{{tradeOrders}}" wx:key="id" class="factory-task" data-id="{{item.id}}" bindtap="factoryOrder">
-      <view class="factory-task-top"><mj-status-tag tone="warning" label="{{item.label}}"/><text class="order-tail">订单 #{{show.tail(item.orderNo || item.id)}}</text></view>
-      <view class="factory-task-title">{{item.propSummary || '租赁订单 · 待处理'}}</view>
-      <view class="factory-task-meta"><text>{{item.startDate}} 至 {{item.endDate}}</text><text class="task-money">¥{{show.money(item.paid)}}</text></view>
-      <view class="factory-task-bottom"><text>{{item.homeDeadline}}</text>
-        <button wx:if="{{item.displayStatus==='return_checking'}}" class="factory-task-action checking" data-id="{{item.id}}" catchtap="factoryVerify">去核验</button>
-        <button wx:else class="factory-task-action" data-id="{{item.id}}" catchtap="factoryOrder">查看订单</button></view>
-    </view>
+      <button class="factory-text-action" data-view="factory_pending" bindtap="factoryOrderList">查看全部{{tradePage?' '+tradeTotal:''}} ›</button></mj-heading>
+    <factory-order-card wx:for="{{tradeOrders}}" wx:key="id" order="{{item}}" bind:openorder="invalidateFactoryOverview"/>
     <view wx:if="{{!tradeOrders.length && !tradeMessage}}" class="factory-home-state">
       <view><mj-loading wx:if="{{tradeBusy && !tradePage}}" label="正在读取待处理订单"/><view wx:else><view>当前暂无待处理订单</view><text class="muted">所有接单、出库与归还核验均已处理完毕</text></view></view>
 

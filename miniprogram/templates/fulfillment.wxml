@@ -22,7 +22,6 @@
           <button id="stage-{{item.code}}" class="stage-pill {{!returnItems && view===item.code?'active':''}}" data-view="{{item.code}}" bindtap="changeStage" disabled="{{busy}}">{{item.label}}</button>
           <button wx:if="{{factory && item.code==='returnCheck'}}" id="stage-returnItems" class="stage-pill {{returnItems?'active':''}}" data-view="returnItems" bindtap="changeStage" disabled="{{busy}}">归还道具核对</button>
         </block>
-        <button wx:if="{{canReport}}" class="stage-pill" bindtap="openIssue" disabled="{{busy || pending}}">上报异常</button>
       </view>
     </scroll-view>
     <block wx:if="{{canReport && issueOpen}}">
@@ -50,7 +49,7 @@
           <label><radio value="paused" checked="{{issueEffect==='paused'}}"/>暂停履约，申请客服介入</label>
         </radio-group>
       </view>
-      <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions foot"><button bindtap="closeIssue" disabled="{{busy || pending}}">返回核验</button><button wx:if="{{pending}}" bindtap="recover" disabled="{{busy}}">查询原操作</button><button wx:else class="primary" bindtap="submitIssue" disabled="{{busy}}">提交问题</button></view></mj-bottom-bar>
+      <mj-bottom-bar reserve-space="{{false}}"><view class="mj-actions foot"><button bindtap="closeIssue" disabled="{{busy || pending}}">{{view==='shipment'?'返回订单':'返回核验'}}</button><button wx:if="{{pending}}" bindtap="recover" disabled="{{busy}}">查询原操作</button><button wx:else class="primary" bindtap="submitIssue" disabled="{{busy}}">提交问题</button></view></mj-bottom-bar>
     </block>
     <block wx:elif="{{returnItems}}">
       <template is="scan-progress" data="{{view, progress, expected, canScan, busy, pending, items, records, moreRecords}}"/>
@@ -108,7 +107,7 @@
         <view wx:if="{{!factory}}" class="row"><text>联系人</text><text>{{detail.receiver.name}} {{pickupPhone}}</text></view>
       </block>
       <block wx:if="{{actions.save || actions.start_pickup}}">
-        <radio-group class="handover-methods" wx:if="{{!pickup}}" data-field="handoverMethod" bindchange="edit"><label class="{{form.handoverMethod==='carrier'?'selected':''}}"><radio color="var(--mj-ink)" value="carrier" checked="{{form.handoverMethod==='carrier'}}"/>交给承运人</label><label class="{{form.handoverMethod==='self_delivery'?'selected':''}}"><radio color="var(--mj-ink)" value="self_delivery" checked="{{form.handoverMethod==='self_delivery'}}"/>自行送回</label></radio-group>
+        <radio-group class="handover-methods" wx:if="{{!pickup}}" data-field="handoverMethod" bindchange="edit"><label class="{{form.handoverMethod==='self_delivery'?'selected':''}}"><radio color="var(--mj-ink)" value="self_delivery" checked="{{form.handoverMethod==='self_delivery'}}"/>自行送回</label><label class="{{form.handoverMethod==='carrier'?'selected':''}}"><radio color="var(--mj-ink)" value="carrier" checked="{{form.handoverMethod==='carrier'}}"/>交给承运人</label></radio-group>
         <label class="row" wx:if="{{!pickup}}">交接时间有争议 <switch color="var(--mj-ink)" data-field="disputed" bindchange="edit" checked="{{form.disputed}}"/></label>
         <text class="subhead">{{pickup?'预计到厂时间':(form.handoverMethod==='self_delivery'?'实际开始送回时间':'实际交运时间')}}</text>
         <view class="pickers"><picker mode="date" value="{{form.date}}" data-field="date" bindchange="edit"><view class="mj-system-picker"><text>{{form.date || '选择日期'}}</text></view></picker><picker mode="time" value="{{form.time}}" data-field="time" bindchange="edit"><view class="mj-system-picker"><text>{{form.time || '选择时间'}}</text></view></picker></view>
@@ -174,7 +173,6 @@
     </view>
     <view wx:if="{{view==='history'}}" class="panel"><view class="heading">履约时间线</view><view wx:for="{{records}}" wx:key="id" class="event"><text class="bold">{{item.label}}</text><text class="muted">{{item.time}}</text></view><view wx:if="{{!records.length}}" class="muted">尚无履约事件</view><button wx:if="{{moreRecords}}" bindtap="moreRecords" disabled="{{busy}}">加载更多</button></view>
     <view class="secondary-tools">
-      <button wx:if="{{canReport && view==='shipment'}}" bindtap="openIssue" disabled="{{busy || pending}}">上报使用中异常</button>
       <view wx:if="{{detail.transportNotice && (view==='receipt' || view==='shipment')}}" class="muted">{{detail.transportNotice}}</view>
       <navigator wx:if="{{(view==='returnCheck'||view==='complete') && root.id}}" url="/pages/service/index?type=return_verification&id={{root.id}}">关联此归还核验咨询 ›</navigator>
       <navigator class="service-entry" wx:elif="{{id}}" url="/pages/service/index?type=rental_order&id={{id}}">关联此订单咨询 ›</navigator>

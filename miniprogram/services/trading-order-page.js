@@ -2,6 +2,19 @@ const { displayMinute } = require('./display-time');
 const { hint } = require("./form-error");
 const api = require('./trading'),
   ui = require('./trading-page');
+function renterFulfillmentLabel(detail) {
+  const actions = detail.availableActions;
+  if (actions.includes('view_return_result')) return '查看核验结果';
+  if (actions.includes('return_shipment')) return '归还道具';
+  if (actions.includes('confirm_receipt')) return '收货核验';
+  const stage = detail.fulfillmentStage;
+  if (stage === 'pending_outbound') return '查看出库进度';
+  if (stage === 'pending_receipt' || stage === 'receipt_checking') return '查看收货进度';
+  if (stage === 'return_closed') return '查看核验结果';
+  if (stage === 'return_in_transit' || stage === 'return_checking') return '查看归还进度';
+  if (['renting', 'overdue'].includes(stage) && detail.return?.serviceMode === 'factory_pickup') return '查看取回安排';
+  return '查看履约进度';
+}
 module.exports = function (factory) {
   const endpoint = '/api/me/' + (factory ? 'factory-orders' : 'rental-orders');
   return {
@@ -23,11 +36,19 @@ module.exports = function (factory) {
       canCancel: false,
     },
     onLoad(q) {
+      this.entryAction = factory ? q.action : null;
       this.setData({ id: q.id });
     },
-    onShow() {
+    async onShow() {
       ui.show(this);
-      return this.load();
+      await this.load();
+      if (!this.entryAction || this.tradeHidden || this.data.message || !this.data.detail) return;
+      const action = this.entryAction;
+      this.entryAction = null;
+      if (!this.data.detail.availableActions.includes(action)) return;
+      if (action === 'accept') return this.accept();
+      if (action === 'reject') return this.reject();
+      if (action === 'view_refunds') wx.pageScrollTo({ selector: '#factory-refunds', duration: 0 });
     },
     onHide() {
       ui.hide(this);
@@ -49,6 +70,7 @@ module.exports = function (factory) {
         this.setData({
           detail: {
             ...card,
+            ...(factory && {canViewRefunds: detail.availableActions.includes('view_refunds'), refundLabel: {processing:'退款中', failed:'退款异常', partial_refunded:'部分退款', full_refunded:'已全额退款'}[detail.refundStatus]}),
             outbound: api.route(detail.outbound),
             return: api.route(detail.return),
           },
@@ -56,7 +78,10 @@ module.exports = function (factory) {
           items: items.map(api.item),
           expenseVisible:detail.availableActions.includes('transport_expense'),settlementVisible:detail.availableActions.includes('view_settlement'),
           fulfillmentVisible: ["accepted", "fulfilling", "return_checking", "completed"].includes(detail.orderStatus),
-          canReportInUse: !factory && detail.displayStatus === 'renting' && detail.availableActions.includes('report_issue'),
+          ...(!factory && {
+            fulfillmentLabel: renterFulfillmentLabel(detail),
+            canReportInUse: ['renting', 'overdue'].includes(detail.fulfillmentStage) && detail.availableActions.includes('report_issue'),
+          }),
           canExtend:detail.availableActions.includes('request_extension'),
           canAccept: detail.availableActions.includes('accept'),
           canReject: detail.availableActions.includes('reject'),
